@@ -1,25 +1,32 @@
 [gd_scene format=3 uid="uid://c7731syrwp6lh"]
 
 [ext_resource type="Script" uid="uid://bdqxmytfcp8mh" path="res://scripts/player.gd" id="1_3vyb7"]
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_6w3oj"]
-
-[sub_resource type="BoxMesh" id="BoxMesh_4adyp"]
-size = Vector3(0.2, 0.2, 0.4)
+[ext_resource type="PackedScene" uid="uid://xbtwmipi3yqb" path="res://assets/models/characters/Rogue_Hooded.glb" id="2_g2els"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_im37l"]
 
 [node name="Player" type="CharacterBody3D" unique_id=1363513446]
 script = ExtResource("1_3vyb7")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=184324532]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-mesh = SubResource("CapsuleMesh_6w3oj")
-
-[node name="Nose" type="MeshInstance3D" parent="MeshInstance3D" unique_id=48799305]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0.5)
-mesh = SubResource("BoxMesh_4adyp")
-
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=2064908647]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 shape = SubResource("CapsuleShape3D_im37l")
+
+[node name="Model" parent="." unique_id=722146827 instance=ExtResource("2_g2els")]
+
+[node name="Knife_Offhand" parent="Model/Rig/Skeleton3D/handslot_l" parent_id_path=PackedInt32Array(722146827, 1784702254) index="0" unique_id=1300584858]
+visible = false
+
+[node name="1H_Crossbow" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 1971643715) index="0" unique_id=1939366783]
+visible = false
+
+[node name="2H_Crossbow" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 1971643715) index="1" unique_id=514682638]
+visible = false
+
+[node name="Knife" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 1971643715) index="2" unique_id=1725148414]
+visible = false
+
+[node name="Throwable" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 1971643715) index="3" unique_id=1216263208]
+visible = false
+
+[editable path="Model"]
