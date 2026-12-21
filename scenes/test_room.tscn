@@ -13,6 +13,14 @@
 [ext_resource type="Script" path="res://scripts/world/locked_container.gd" id="15_cab"]
 [ext_resource type="Script" path="res://scripts/world/narration_zone.gd" id="16_zone"]
 [ext_resource type="Script" path="res://scripts/world/chapter_director.gd" id="17_dir"]
+[ext_resource type="Script" path="res://scripts/world/bookshelf_books.gd" id="18_books"]
+[ext_resource type="Texture2D" path="res://assets/textures/floor_marble_albedo.png" id="20_fa"]
+[ext_resource type="Texture2D" path="res://assets/textures/floor_marble_normal.png" id="21_fn"]
+[ext_resource type="Texture2D" path="res://assets/textures/floor_marble_rough.png" id="22_fr"]
+[ext_resource type="Texture2D" path="res://assets/textures/wall_manor_albedo.png" id="23_wa"]
+[ext_resource type="Texture2D" path="res://assets/textures/wall_manor_normal.png" id="24_wn"]
+[ext_resource type="Texture2D" path="res://assets/textures/carpet_red_albedo.png" id="25_ca"]
+[ext_resource type="Texture2D" path="res://assets/textures/wood_dark_albedo.png" id="26_wd"]
 
 [sub_resource type="Environment" id="Environment_503t6"]
 background_mode = 1
@@ -24,9 +32,14 @@ tonemap_mode = 2
 fog_enabled = true
 fog_light_color = Color(0.101960786, 0.1254902, 0.1882353, 1)
 fog_density = 0.03
+glow_enabled = true
+glow_intensity = 0.7
+glow_strength = 1.1
+glow_bloom = 0.04
+glow_hdr_threshold = 0.9
 adjustment_enabled = true
-adjustment_contrast = 1.1
-adjustment_saturation = 0.75
+adjustment_contrast = 1.12
+adjustment_saturation = 0.8
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sg3ht"]
 albedo_color = Color(0.23137255, 0.16470589, 0.13333334, 1)
@@ -74,6 +87,9 @@ roughness = 1.0
 [sub_resource type="StandardMaterial3D" id="Mat_Flame"]
 shading_mode = 0
 albedo_color = Color(1, 0.78, 0.42, 1)
+emission_enabled = true
+emission = Color(1, 0.7, 0.35, 1)
+emission_energy_multiplier = 4.0
 
 [sub_resource type="BoxMesh" id="Mesh_Letter"]
 size = Vector3(0.32, 0.01, 0.24)
@@ -98,6 +114,79 @@ size = Vector3(18, 2, 5.5)
 [sub_resource type="SphereShape3D" id="Shape_CamProbe"]
 radius = 0.25
 
+[sub_resource type="StandardMaterial3D" id="Mat_FloorMarble"]
+albedo_color = Color(0.78, 0.76, 0.74, 1)
+albedo_texture = ExtResource("20_fa")
+roughness_texture = ExtResource("22_fr")
+normal_enabled = true
+normal_texture = ExtResource("21_fn")
+uv1_scale = Vector3(0.32, 0.32, 0.32)
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="Mat_WallManor"]
+albedo_texture = ExtResource("23_wa")
+roughness = 0.85
+normal_enabled = true
+normal_scale = 0.6
+normal_texture = ExtResource("24_wn")
+uv1_scale = Vector3(0.5, 0.2222, 0.5)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 4.0
+uv1_world_triplanar = true
+
+[sub_resource type="StandardMaterial3D" id="Mat_Carpet"]
+albedo_texture = ExtResource("25_ca")
+roughness = 1.0
+uv1_scale = Vector3(1, 2, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_WoodTex"]
+albedo_texture = ExtResource("26_wd")
+roughness = 0.6
+uv1_triplanar = true
+uv1_world_triplanar = true
+uv1_scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Velvet"]
+albedo_color = Color(0.36, 0.07, 0.08, 1)
+roughness = 1.0
+rim_enabled = true
+rim = 0.4
+rim_tint = 0.3
+
+[sub_resource type="StandardMaterial3D" id="Mat_Brass"]
+albedo_color = Color(0.7, 0.5, 0.22, 1)
+metallic = 0.9
+roughness = 0.4
+
+[sub_resource type="StandardMaterial3D" id="Mat_PaintDark"]
+albedo_color = Color(0.2, 0.18, 0.16, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_PaintLand"]
+albedo_color = Color(0.42, 0.36, 0.22, 1)
+roughness = 1.0
+
+[sub_resource type="PlaneMesh" id="Mesh_FloorA"]
+material = SubResource("Mat_FloorMarble")
+size = Vector2(20, 13)
+subdivide_width = 19
+subdivide_depth = 12
+
+[sub_resource type="PlaneMesh" id="Mesh_FloorB"]
+material = SubResource("Mat_FloorMarble")
+size = Vector2(20, 7)
+subdivide_width = 19
+subdivide_depth = 6
+
+[sub_resource type="PlaneMesh" id="Mesh_CarpetRunner"]
+material = SubResource("Mat_Carpet")
+size = Vector2(2.2, 8)
+
+[sub_resource type="PlaneMesh" id="Mesh_CarpetB"]
+material = SubResource("Mat_Carpet")
+size = Vector2(2.2, 4)
+
 [node name="TestRoom" type="Node3D" unique_id=1639516412]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=586970717]
@@ -106,7 +195,7 @@ environment = SubResource("Environment_503t6")
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=879810923]
 transform = Transform3D(0.8660254, -0.4698463, 0.17101008, 0, 0.34202015, 0.9396926, -0.5, -0.81379765, 0.29619813, 0, 0, 0)
 light_color = Color(0.56078434, 0.6392157, 0.7882353, 1)
-light_energy = 0.4
+light_energy = 0.28
 shadow_enabled = true
 shadow_opacity = 0.8
 shadow_blur = 1.5
@@ -118,32 +207,37 @@ visible = false
 size = Vector3(20, 0.5, 20)
 material = SubResource("StandardMaterial3D_sg3ht")
 
-[node name="FloorMesh" type="MeshInstance3D" parent="."]
-mesh = SubResource("Mesh_FloorPlane")
+[node name="FloorA" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3.5)
+mesh = SubResource("Mesh_FloorA")
+
+[node name="FloorB" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -6.5)
+mesh = SubResource("Mesh_FloorB")
 
 [node name="WallNorth" type="CSGBox3D" parent="." unique_id=1366507143]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, -10)
 use_collision = true
 size = Vector3(20, 4.5, 0.5)
-material = SubResource("StandardMaterial3D_jumof")
+material = SubResource("Mat_WallManor")
 
 [node name="WallSouth" type="CSGBox3D" parent="." unique_id=2144950693]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.25, 10)
 use_collision = true
 size = Vector3(20, 4.5, 0.5)
-material = SubResource("StandardMaterial3D_jumof")
+material = SubResource("Mat_WallManor")
 
 [node name="WallWest" type="CSGBox3D" parent="." unique_id=1000615929]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 2.25, 0)
 use_collision = true
 size = Vector3(0.5, 4.5, 20)
-material = SubResource("StandardMaterial3D_jumof")
+material = SubResource("Mat_WallManor")
 
 [node name="WallEast" type="CSGBox3D" parent="." unique_id=1899833789]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 2.25, 0)
 use_collision = true
 size = Vector3(0.5, 4.5, 20)
-material = SubResource("StandardMaterial3D_jumof")
+material = SubResource("Mat_WallManor")
 
 [node name="Walls" type="Node3D" parent="."]
 
@@ -151,19 +245,19 @@ material = SubResource("StandardMaterial3D_jumof")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.4, 2.25, -3)
 use_collision = true
 size = Vector3(9.2, 4.5, 0.4)
-material = SubResource("StandardMaterial3D_jumof")
+material = SubResource("Mat_WallManor")
 
 [node name="WallDivRight" type="CSGBox3D" parent="Walls"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 2.25, -3)
 use_collision = true
 size = Vector3(9.2, 4.5, 0.4)
-material = SubResource("StandardMaterial3D_jumof")
+material = SubResource("Mat_WallManor")
 
 [node name="Lintel" type="CSGBox3D" parent="Walls"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.55, -3)
 use_collision = true
 size = Vector3(1.6, 1.9, 0.4)
-material = SubResource("StandardMaterial3D_jumof")
+material = SubResource("Mat_WallManor")
 
 [node name="Door" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 0, -3)
@@ -198,7 +292,7 @@ material = SubResource("Mat_Gold")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.4, 3)
 use_collision = true
 size = Vector3(1.6, 0.8, 0.9)
-material = SubResource("Mat_Wood")
+material = SubResource("Mat_WoodTex")
 
 [node name="Cup1" type="CSGCylinder3D" parent="Props"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.55, 0.84, 3.15)
@@ -411,7 +505,7 @@ marker_height = 1.3
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
 use_collision = true
 size = Vector3(1, 1.1, 0.5)
-material = SubResource("Mat_Wood")
+material = SubResource("Mat_WoodTex")
 
 [node name="Lid" type="Node3D" parent="Props/Cabinet"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0, 0.27)
@@ -434,6 +528,516 @@ required_flag = "door_oak_open"
 
 [node name="Shape" type="CollisionShape3D" parent="StudioZone"]
 shape = SubResource("Shape_StudioZone")
+
+[node name="Decor" type="Node3D" parent="."]
+
+[node name="CarpetRunner" type="MeshInstance3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.004, 1.4)
+mesh = SubResource("Mesh_CarpetRunner")
+
+[node name="CarpetStudio" type="MeshInstance3D" parent="Decor"]
+transform = Transform3D(-4.37114e-08, 0, 1, 0, 1, 0, -1, 0, -4.37114e-08, 0, 0.004, -7.6)
+mesh = SubResource("Mesh_CarpetB")
+
+[node name="JambSL" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.88, 1.36, -2.78)
+
+size = Vector3(0.16, 2.72, 0.06)
+material = SubResource("Mat_WoodTex")
+
+[node name="JambSR" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.88, 1.36, -2.78)
+
+size = Vector3(0.16, 2.72, 0.06)
+material = SubResource("Mat_WoodTex")
+
+[node name="HeadS" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.76, -2.78)
+
+size = Vector3(2.1, 0.2, 0.08)
+material = SubResource("Mat_WoodTex")
+
+[node name="JambNL" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.88, 1.36, -3.22)
+
+size = Vector3(0.16, 2.72, 0.06)
+material = SubResource("Mat_WoodTex")
+
+[node name="JambNR" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.88, 1.36, -3.22)
+
+size = Vector3(0.16, 2.72, 0.06)
+material = SubResource("Mat_WoodTex")
+
+[node name="HeadN" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.76, -3.22)
+
+size = Vector3(2.1, 0.2, 0.08)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilA0" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 2.25, -2.74)
+
+size = Vector3(0.3, 4.5, 0.12)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilN0" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 2.25, -9.69)
+
+size = Vector3(0.3, 4.5, 0.12)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilA1" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.2, 2.25, -2.74)
+
+size = Vector3(0.3, 4.5, 0.12)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilN1" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.2, 2.25, -9.69)
+
+size = Vector3(0.3, 4.5, 0.12)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilA2" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 2.25, -2.74)
+
+size = Vector3(0.3, 4.5, 0.12)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilN2" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 2.25, -9.69)
+
+size = Vector3(0.3, 4.5, 0.12)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilA3" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 2.25, -2.74)
+
+size = Vector3(0.3, 4.5, 0.12)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilN3" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 2.25, -9.69)
+
+size = Vector3(0.3, 4.5, 0.12)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilW0" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.69, 2.25, -6.5)
+
+size = Vector3(0.12, 4.5, 0.3)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilE0" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.69, 2.25, -6.5)
+
+size = Vector3(0.12, 4.5, 0.3)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilW1" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.69, 2.25, -0.5)
+
+size = Vector3(0.12, 4.5, 0.3)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilE1" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.69, 2.25, -0.5)
+
+size = Vector3(0.12, 4.5, 0.3)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilW2" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.69, 2.25, 4.0)
+
+size = Vector3(0.12, 4.5, 0.3)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilE2" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.69, 2.25, 4.0)
+
+size = Vector3(0.12, 4.5, 0.3)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilW3" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.69, 2.25, 8.0)
+
+size = Vector3(0.12, 4.5, 0.3)
+material = SubResource("Mat_WoodTex")
+
+[node name="PilE3" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.69, 2.25, 8.0)
+
+size = Vector3(0.12, 4.5, 0.3)
+material = SubResource("Mat_WoodTex")
+
+[node name="SconceA1Plate" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 2.05, -2.76)
+
+size = Vector3(0.12, 0.3, 0.03)
+material = SubResource("Mat_Brass")
+
+[node name="SconceA1Arm" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 1.9999999999999998, -2.6899999999999995)
+
+size = Vector3(0.03, 0.03, 0.31000000000000005)
+material = SubResource("Mat_Brass")
+
+[node name="SconceA1Candle" type="CSGCylinder3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 2.07, -2.6199999999999997)
+radius = 0.025
+height = 0.14
+sides = 8
+material = SubResource("Mat_Paper")
+
+[node name="SconceA1Flame" type="MeshInstance3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 2.1799999999999997, -2.6199999999999997)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+
+[node name="SconceA1Light" type="OmniLight3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, 2.3, -2.4199999999999995)
+light_color = Color(1, 0.64, 0.32, 1)
+light_energy = 1.1
+light_specular = 0.25
+omni_range = 4.5
+omni_attenuation = 1.4
+script = ExtResource("14_flick")
+
+[node name="SconceA2Plate" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 2.05, -2.76)
+
+size = Vector3(0.12, 0.3, 0.03)
+material = SubResource("Mat_Brass")
+
+[node name="SconceA2Arm" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 1.9999999999999998, -2.6899999999999995)
+
+size = Vector3(0.03, 0.03, 0.31000000000000005)
+material = SubResource("Mat_Brass")
+
+[node name="SconceA2Candle" type="CSGCylinder3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 2.07, -2.6199999999999997)
+radius = 0.025
+height = 0.14
+sides = 8
+material = SubResource("Mat_Paper")
+
+[node name="SconceA2Flame" type="MeshInstance3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 2.1799999999999997, -2.6199999999999997)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+
+[node name="SconceA2Light" type="OmniLight3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 2.3, -2.4199999999999995)
+light_color = Color(1, 0.64, 0.32, 1)
+light_energy = 1.1
+light_specular = 0.25
+omni_range = 4.5
+omni_attenuation = 1.4
+script = ExtResource("14_flick")
+
+[node name="SconceA3Plate" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.72, 2.05, 2.0)
+
+size = Vector3(0.03, 0.3, 0.12)
+material = SubResource("Mat_Brass")
+
+[node name="SconceA3Arm" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.65, 1.9999999999999998, 2.0)
+
+size = Vector3(0.31000000000000005, 0.03, 0.03)
+material = SubResource("Mat_Brass")
+
+[node name="SconceA3Candle" type="CSGCylinder3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.58, 2.07, 2.0)
+radius = 0.025
+height = 0.14
+sides = 8
+material = SubResource("Mat_Paper")
+
+[node name="SconceA3Flame" type="MeshInstance3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.58, 2.1799999999999997, 2.0)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+
+[node name="SconceA3Light" type="OmniLight3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.38, 2.3, 2.0)
+light_color = Color(1, 0.64, 0.32, 1)
+light_energy = 1.1
+light_specular = 0.25
+omni_range = 4.5
+omni_attenuation = 1.4
+script = ExtResource("14_flick")
+
+[node name="SconceA4Plate" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.72, 2.05, 6.0)
+
+size = Vector3(0.03, 0.3, 0.12)
+material = SubResource("Mat_Brass")
+
+[node name="SconceA4Arm" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.65, 1.9999999999999998, 6.0)
+
+size = Vector3(0.31000000000000005, 0.03, 0.03)
+material = SubResource("Mat_Brass")
+
+[node name="SconceA4Candle" type="CSGCylinder3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.58, 2.07, 6.0)
+radius = 0.025
+height = 0.14
+sides = 8
+material = SubResource("Mat_Paper")
+
+[node name="SconceA4Flame" type="MeshInstance3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.58, 2.1799999999999997, 6.0)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+
+[node name="SconceA4Light" type="OmniLight3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.38, 2.3, 6.0)
+light_color = Color(1, 0.64, 0.32, 1)
+light_energy = 1.1
+light_specular = 0.25
+omni_range = 4.5
+omni_attenuation = 1.4
+script = ExtResource("14_flick")
+
+[node name="SconceB1Plate" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 2.05, -9.72)
+
+size = Vector3(0.12, 0.3, 0.03)
+material = SubResource("Mat_Brass")
+
+[node name="SconceB1Arm" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 1.9999999999999998, -9.65)
+
+size = Vector3(0.03, 0.03, 0.31000000000000005)
+material = SubResource("Mat_Brass")
+
+[node name="SconceB1Candle" type="CSGCylinder3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 2.07, -9.58)
+radius = 0.025
+height = 0.14
+sides = 8
+material = SubResource("Mat_Paper")
+
+[node name="SconceB1Flame" type="MeshInstance3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 2.1799999999999997, -9.58)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+
+[node name="SconceB1Light" type="OmniLight3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 2.3, -9.38)
+light_color = Color(1, 0.64, 0.32, 1)
+light_energy = 1.1
+light_specular = 0.25
+omni_range = 4.5
+omni_attenuation = 1.4
+script = ExtResource("14_flick")
+
+[node name="ShelfBack" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.55, 1.25, 5.5)
+use_collision = true
+size = Vector3(0.05, 2.5, 1.9)
+material = SubResource("Mat_WoodTex")
+
+[node name="ShelfSideL" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.35, 1.25, 4.55)
+use_collision = true
+size = Vector3(0.42, 2.5, 0.06)
+material = SubResource("Mat_WoodTex")
+
+[node name="ShelfSideR" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.35, 1.25, 6.45)
+use_collision = true
+size = Vector3(0.42, 2.5, 0.06)
+material = SubResource("Mat_WoodTex")
+
+[node name="ShelfTop" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.33, 2.52, 5.5)
+
+size = Vector3(0.48, 0.06, 2.0)
+material = SubResource("Mat_WoodTex")
+
+[node name="Shelf0" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.35, 0.06, 5.5)
+
+size = Vector3(0.42, 0.04, 1.86)
+material = SubResource("Mat_WoodTex")
+
+[node name="Shelf1" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.35, 0.56, 5.5)
+
+size = Vector3(0.42, 0.04, 1.86)
+material = SubResource("Mat_WoodTex")
+
+[node name="Shelf2" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.35, 1.06, 5.5)
+
+size = Vector3(0.42, 0.04, 1.86)
+material = SubResource("Mat_WoodTex")
+
+[node name="Shelf3" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.35, 1.56, 5.5)
+
+size = Vector3(0.42, 0.04, 1.86)
+material = SubResource("Mat_WoodTex")
+
+[node name="Shelf4" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.35, 2.06, 5.5)
+
+size = Vector3(0.42, 0.04, 1.86)
+material = SubResource("Mat_WoodTex")
+
+[node name="Books" type="MultiMeshInstance3D" parent="Decor"]
+transform = Transform3D(-4.37114e-08, 0, -1, 0, 1, 0, 1, 0, -4.37114e-08, -9.33, 0.02, 5.5)
+script = ExtResource("18_books")
+width = 1.78
+shelf_heights = PackedFloat32Array(0.08, 0.58, 1.08, 1.58)
+depth = 0.3
+
+[node name="Armchair" type="Node3D" parent="Decor"]
+transform = Transform3D(0.7071, 0, 0.7071, 0, 1, 0, -0.7071, 0, 0.7071, -7.4, 0, 4.2)
+
+[node name="ChairSeat" type="CSGBox3D" parent="Decor/Armchair"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, 0)
+use_collision = true
+size = Vector3(0.85, 0.28, 0.8)
+material = SubResource("Mat_Velvet")
+
+[node name="ChairBack" type="CSGBox3D" parent="Decor/Armchair"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.78, -0.36)
+
+size = Vector3(0.85, 0.8, 0.16)
+material = SubResource("Mat_Velvet")
+
+[node name="ChairArmL" type="CSGBox3D" parent="Decor/Armchair"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0.55, 0)
+
+size = Vector3(0.14, 0.3, 0.8)
+material = SubResource("Mat_Velvet")
+
+[node name="ChairArmR" type="CSGBox3D" parent="Decor/Armchair"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 0.55, 0)
+
+size = Vector3(0.14, 0.3, 0.8)
+material = SubResource("Mat_Velvet")
+
+[node name="ChairLeg0" type="CSGBox3D" parent="Decor/Armchair"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 0.09, -0.32)
+
+size = Vector3(0.07, 0.18, 0.07)
+material = SubResource("Mat_WoodTex")
+
+[node name="ChairLeg1" type="CSGBox3D" parent="Decor/Armchair"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0.09, -0.32)
+
+size = Vector3(0.07, 0.18, 0.07)
+material = SubResource("Mat_WoodTex")
+
+[node name="ChairLeg2" type="CSGBox3D" parent="Decor/Armchair"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 0.09, 0.32)
+
+size = Vector3(0.07, 0.18, 0.07)
+material = SubResource("Mat_WoodTex")
+
+[node name="ChairLeg3" type="CSGBox3D" parent="Decor/Armchair"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0.09, 0.32)
+
+size = Vector3(0.07, 0.18, 0.07)
+material = SubResource("Mat_WoodTex")
+
+[node name="ClockBody" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 1.1, 1.5)
+use_collision = true
+size = Vector3(0.45, 2.2, 0.55)
+material = SubResource("Mat_WoodTex")
+
+[node name="ClockHead" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.48, 2.35, 1.5)
+
+size = Vector3(0.5, 0.4, 0.65)
+material = SubResource("Mat_WoodTex")
+
+[node name="ClockFace" type="CSGCylinder3D" parent="Decor"]
+transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 9.21, 1.85, 1.5)
+radius = 0.17
+height = 0.02
+sides = 20
+material = SubResource("Mat_Porcelain")
+
+[node name="Art0Frame" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.66, 2.35, 0.5)
+
+size = Vector3(0.05, 0.89, 1.1400000000000001)
+material = SubResource("Mat_Frame")
+
+[node name="Art0Canvas" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.63, 2.35, 0.5)
+
+size = Vector3(0.02, 0.75, 1.0)
+material = SubResource("Mat_PaintLand")
+
+[node name="Art1Frame" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.66, 2.35, 4.0)
+
+size = Vector3(0.05, 1.3399999999999999, 1.04)
+material = SubResource("Mat_Frame")
+
+[node name="Art1Canvas" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.63, 2.35, 4.0)
+
+size = Vector3(0.02, 1.2, 0.9)
+material = SubResource("Mat_PaintDark")
+
+[node name="Art2Frame" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 2.35, -2.72)
+
+size = Vector3(1.2400000000000002, 0.9400000000000001, 0.05)
+material = SubResource("Mat_Frame")
+
+[node name="Art2Canvas" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 2.35, -2.6900000000000004)
+
+size = Vector3(1.1, 0.8, 0.02)
+material = SubResource("Mat_PaintLand")
+
+[node name="Art3Frame" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 2.35, -2.72)
+
+size = Vector3(0.9400000000000001, 1.1400000000000001, 0.05)
+material = SubResource("Mat_Frame")
+
+[node name="Art3Canvas" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 2.35, -2.6900000000000004)
+
+size = Vector3(0.8, 1.0, 0.02)
+material = SubResource("Mat_PaintDark")
+
+[node name="EaselLegL" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(0.985, -0.17, 0, 0.17, 0.985, 0, 0, 0, 1, -3.3, 0.9, -7.4)
+
+size = Vector3(0.05, 1.8, 0.05)
+material = SubResource("Mat_WoodTex")
+
+[node name="EaselLegR" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(0.985, 0.17, 0, -0.17, 0.985, 0, 0, 0, 1, -2.7, 0.9, -7.4)
+
+size = Vector3(0.05, 1.8, 0.05)
+material = SubResource("Mat_WoodTex")
+
+[node name="EaselCanvas" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.0, 1.3, -7.36)
+
+size = Vector3(0.8, 1.0, 0.03)
+material = SubResource("Mat_Canvas")
+
+[node name="EaselCloth" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.0, 1.35, -7.32)
+
+size = Vector3(0.86, 1.1, 0.01)
+material = SubResource("Mat_Paper")
 
 [node name="Player" parent="." unique_id=1363513446 instance=ExtResource("1_4adyp")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 6)

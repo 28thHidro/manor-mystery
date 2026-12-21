@@ -4,6 +4,8 @@ extends CharacterBody3D
 
 @export var speed := 4.0
 @export var turn_speed := 12.0
+## Nhuộm tông cho model (giữ texture gốc): trầm, cổ điển hợp Đà Lạt 1953
+@export var outfit_tint := Color(0.62, 0.55, 0.5)
 
 const ANIM_IDLE := "Idle"
 const ANIM_WALK := "Walking_A"
@@ -16,6 +18,7 @@ var _busy_anim := 0.0       # thời gian còn lại của animation tương tá
 
 func _ready() -> void:
 	add_to_group("player")
+	_apply_tint($Model)
 	GameState.interact_requested.connect(try_interact)
 
 func _physics_process(delta: float) -> void:
@@ -97,3 +100,15 @@ func try_interact() -> void:
 func _play_anim(anim_name: String) -> void:
 	if anim.current_animation != anim_name:
 		anim.play(anim_name, 0.2)
+
+func _apply_tint(n: Node) -> void:
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		for i in mi.get_surface_override_material_count():
+			var m := mi.get_active_material(i)
+			if m is StandardMaterial3D:
+				var t := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+				t.albedo_color = t.albedo_color * outfit_tint
+				mi.set_surface_override_material(i, t)
+	for c in n.get_children():
+		_apply_tint(c)
