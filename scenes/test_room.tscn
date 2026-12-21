@@ -5,6 +5,11 @@
 [ext_resource type="Script" uid="uid://cnjnk7fvavhtv" path="res://scripts/virtual_joystick.gd" id="3_h8avn"]
 [ext_resource type="Script" uid="uid://b3v4kwstymfaw" path="res://scripts/camera_rig.gd" id="3_vqwjj"]
 [ext_resource type="Script" uid="uid://bxoyvj58gkcxe" path="res://scripts/fps_label.gd" id="4_503t6"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="10_hud"]
+[ext_resource type="Script" path="res://scripts/world/locked_door.gd" id="11_door"]
+[ext_resource type="Script" path="res://scripts/world/pickup_item.gd" id="12_pick"]
+[ext_resource type="Script" path="res://scripts/world/note.gd" id="13_note"]
+[ext_resource type="Script" path="res://scripts/world/flicker_light.gd" id="14_flick"]
 
 [sub_resource type="Environment" id="Environment_503t6"]
 background_mode = 1
@@ -33,6 +38,57 @@ shader_parameter/strength = 0.75
 shader_parameter/inner = 0.3
 shader_parameter/outer = 0.8
 
+[sub_resource type="StandardMaterial3D" id="Mat_Wood"]
+albedo_color = Color(0.29, 0.19, 0.13, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_Door"]
+albedo_color = Color(0.22, 0.13, 0.08, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Mat_Gold"]
+albedo_color = Color(0.85, 0.64, 0.3, 1)
+metallic = 0.85
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="Mat_Paper"]
+albedo_color = Color(0.86, 0.8, 0.66, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_Porcelain"]
+albedo_color = Color(0.86, 0.86, 0.82, 1)
+roughness = 0.3
+
+[sub_resource type="StandardMaterial3D" id="Mat_Frame"]
+albedo_color = Color(0.42, 0.3, 0.14, 1)
+metallic = 0.5
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="Mat_Canvas"]
+albedo_color = Color(0.48, 0.42, 0.38, 1)
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_Flame"]
+shading_mode = 0
+albedo_color = Color(1, 0.78, 0.42, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_Letter"]
+size = Vector3(0.32, 0.01, 0.24)
+material = SubResource("Mat_Paper")
+
+[sub_resource type="SphereMesh" id="Mesh_Flame"]
+radius = 0.035
+height = 0.09
+radial_segments = 8
+rings = 4
+material = SubResource("Mat_Flame")
+
+[sub_resource type="PlaneMesh" id="Mesh_FloorPlane"]
+material = SubResource("StandardMaterial3D_sg3ht")
+size = Vector2(20, 20)
+subdivide_width = 39
+subdivide_depth = 39
+
 [node name="TestRoom" type="Node3D" unique_id=1639516412]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=586970717]
@@ -49,8 +105,12 @@ shadow_blur = 1.5
 [node name="Floor" type="CSGBox3D" parent="." unique_id=1390083029]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 use_collision = true
+visible = false
 size = Vector3(20, 0.5, 20)
 material = SubResource("StandardMaterial3D_sg3ht")
+
+[node name="FloorMesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_FloorPlane")
 
 [node name="WallNorth" type="CSGBox3D" parent="." unique_id=1366507143]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -10)
@@ -76,10 +136,235 @@ use_collision = true
 size = Vector3(0.5, 3, 20)
 material = SubResource("StandardMaterial3D_jumof")
 
+[node name="Walls" type="Node3D" parent="."]
+
+[node name="WallDivLeft" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.4, 1.5, -3)
+use_collision = true
+size = Vector3(9.2, 3, 0.4)
+material = SubResource("StandardMaterial3D_jumof")
+
+[node name="WallDivRight" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 1.5, -3)
+use_collision = true
+size = Vector3(9.2, 3, 0.4)
+material = SubResource("StandardMaterial3D_jumof")
+
+[node name="Lintel" type="CSGBox3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, -3)
+use_collision = true
+size = Vector3(1.6, 0.4, 0.4)
+material = SubResource("StandardMaterial3D_jumof")
+
+[node name="Door" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 0, -3)
+script = ExtResource("11_door")
+required_item = "key_brass"
+door_title = "Cánh cửa gỗ sồi"
+locked_text = "Cánh cửa khoá chặt. Ổ khoá bằng đồng đã xỉn màu.
+Từ phía bên kia vọng lại tiếng sột soạt... như ai đó đang cọ cây cọ lên vải."
+unlock_text = "Chìa khoá vừa khít. Tiếng cạch khô khốc vang lên giữa căn nhà im lặng."
+prompt = "Mở"
+interact_range = 1.7
+focus_offset = Vector3(0.8, 0, 0.35)
+marker_height = 1.7
+
+[node name="Panel" type="CSGBox3D" parent="Door"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 1.3, 0)
+use_collision = true
+size = Vector3(1.6, 2.6, 0.12)
+material = SubResource("Mat_Door")
+
+[node name="Knob" type="CSGSphere3D" parent="Door/Panel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, -0.25, 0.09)
+radius = 0.05
+radial_segments = 8
+rings = 4
+material = SubResource("Mat_Gold")
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="TeaTable" type="CSGBox3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.4, 3)
+use_collision = true
+size = Vector3(1.6, 0.8, 0.9)
+material = SubResource("Mat_Wood")
+
+[node name="Cup1" type="CSGCylinder3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.55, 0.84, 3.15)
+radius = 0.06
+height = 0.08
+sides = 10
+material = SubResource("Mat_Porcelain")
+
+[node name="Cup2" type="CSGCylinder3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.45, 0.84, 2.85)
+radius = 0.06
+height = 0.08
+sides = 10
+material = SubResource("Mat_Porcelain")
+
+[node name="Teapot" type="CSGSphere3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 1, 4.1, 0.9, 3.25)
+radius = 0.12
+radial_segments = 10
+rings = 6
+material = SubResource("Mat_Porcelain")
+
+[node name="TableCandleBody" type="CSGCylinder3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0.86, 3.25)
+radius = 0.03
+height = 0.12
+sides = 8
+material = SubResource("Mat_Paper")
+
+[node name="TableCandleFlame" type="MeshInstance3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0.95, 3.25)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+
+[node name="TableCandleLight" type="OmniLight3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 1.15, 3.25)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 0.9
+light_specular = 0.2
+omni_range = 3.5
+script = ExtResource("14_flick")
+
+[node name="BrassKey" type="Node3D" parent="Props"]
+transform = Transform3D(0.94, 0, 0.34, 0, 1, 0, -0.34, 0, 0.94, 3.85, 0.8, 2.85)
+script = ExtResource("12_pick")
+item_id = "key_brass"
+item_name = "Chìa khoá đồng"
+item_desc = "Lạnh ngắt. Trên đầu chìa có khắc một chữ \"L\" nhỏ."
+pickup_text = "Một chiếc chìa khoá đồng nằm cạnh bộ tách trà đã nguội từ lâu.
+Trên đầu chìa có khắc chữ \"L\"."
+prompt = "Nhặt"
+interact_range = 1.6
+marker_height = 0.35
+
+[node name="Ring" type="CSGTorus3D" parent="Props/BrassKey"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.09, 0.012, 0)
+inner_radius = 0.025
+outer_radius = 0.055
+sides = 10
+ring_sides = 5
+material = SubResource("Mat_Gold")
+
+[node name="Shaft" type="CSGBox3D" parent="Props/BrassKey"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.04, 0.012, 0)
+size = Vector3(0.17, 0.02, 0.025)
+material = SubResource("Mat_Gold")
+
+[node name="Tooth" type="CSGBox3D" parent="Props/BrassKey"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.105, 0.012, 0.025)
+size = Vector3(0.03, 0.02, 0.04)
+material = SubResource("Mat_Gold")
+
+[node name="Letter" type="Node3D" parent="Props"]
+transform = Transform3D(0.96, 0, -0.28, 0, 1, 0, 0.28, 0, 0.96, -2.4, 0, 5.2)
+script = ExtResource("13_note")
+title = "Lá thư không ký tên"
+text = "Lâm,
+Nếu em đọc được những dòng này, nghĩa là em đã đến biệt thự Lumière.
+Đừng tin vào những bức tranh. Đừng để ngọn đèn tắt.
+Chìa khoá vẫn ở chỗ cũ, nơi chị em mình hay ngồi uống trà.
+— L."
+flag_on_read = "read_letter"
+interact_range = 1.4
+marker_height = 0.35
+
+[node name="Paper" type="MeshInstance3D" parent="Props/Letter"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.006, 0)
+mesh = SubResource("Mesh_Letter")
+
+[node name="Portrait" type="Node3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -9.7)
+script = ExtResource("13_note")
+title = "Bức chân dung"
+text = "Một thiếu nữ mặc áo dài trắng, tay cầm ngọn đèn dầu. Khuôn mặt đã bị ai đó cào nát.
+Dưới khung tranh có dòng chữ: «Henri — 1943».
+Trong một thoáng, Lâm có cảm giác đôi mắt trong tranh vừa chớp."
+flag_on_read = "saw_portrait"
+interact_range = 1.9
+focus_offset = Vector3(0, 0, 0.8)
+marker_height = 2.1
+
+[node name="Frame" type="CSGBox3D" parent="Props/Portrait"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
+size = Vector3(1.3, 1.7, 0.08)
+material = SubResource("Mat_Frame")
+
+[node name="Canvas" type="CSGBox3D" parent="Props/Portrait"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0.045)
+size = Vector3(1.1, 1.5, 0.02)
+material = SubResource("Mat_Canvas")
+
+[node name="CandleB1Stand" type="CSGCylinder3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.55, -9.0)
+radius = 0.06
+height = 1.1
+sides = 10
+material = SubResource("Mat_Frame")
+
+[node name="CandleB1Flame" type="MeshInstance3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 1.1500000000000001, -9.0)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+
+[node name="CandleB1Light" type="OmniLight3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 1.35, -9.0)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 1.5
+light_specular = 0.2
+omni_range = 5.0
+script = ExtResource("14_flick")
+
+[node name="CandleB2Stand" type="CSGCylinder3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.55, -9.0)
+radius = 0.06
+height = 1.1
+sides = 10
+material = SubResource("Mat_Frame")
+
+[node name="CandleB2Flame" type="MeshInstance3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 1.1500000000000001, -9.0)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+
+[node name="CandleB2Light" type="OmniLight3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 1.35, -9.0)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 1.5
+light_specular = 0.2
+omni_range = 5.0
+script = ExtResource("14_flick")
+
+[node name="CandleB3Stand" type="CSGCylinder3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.5, -6.0)
+radius = 0.06
+height = 1.0
+sides = 10
+material = SubResource("Mat_Frame")
+
+[node name="CandleB3Flame" type="MeshInstance3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 1.05, -6.0)
+cast_shadow = 0
+mesh = SubResource("Mesh_Flame")
+
+[node name="CandleB3Light" type="OmniLight3D" parent="Props"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 1.25, -6.0)
+light_color = Color(1, 0.62, 0.3, 1)
+light_energy = 1.2
+light_specular = 0.2
+omni_range = 4.5
+script = ExtResource("14_flick")
+
 [node name="Player" parent="." unique_id=1363513446 instance=ExtResource("1_4adyp")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.959094, 9.536743e-07, -2.3616295)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 6)
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=2070569304]
+script = ExtResource("10_hud")
 
 [node name="Vignette" type="ColorRect" parent="HUD" unique_id=826418295]
 material = SubResource("ShaderMaterial_h8avn")

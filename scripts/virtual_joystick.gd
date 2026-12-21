@@ -27,6 +27,14 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _input(event: InputEvent) -> void:
+	# Đang đọc thoại / mở túi đồ: thả joystick, không nhận chạm mới
+	if GameState.ui_blocking:
+		if _touch_index != -1:
+			_touch_index = -1
+			_knob = _center
+			_release_actions()
+			queue_redraw()
+		return
 	if event is InputEventScreenTouch:
 		var half := get_viewport_rect().size.x * 0.5
 		if event.pressed and _touch_index == -1 and event.position.x < half:

@@ -12,8 +12,7 @@ var _touch_index := -1
 var _target_yaw := 0.0
 
 func _ready() -> void:
-	# Nội suy vật lý: nhân vật di chuyển mượt giữa các nhịp vật lý
-	get_tree().physics_interpolation = true
+	# Nội suy vật lý được bật trong Project Settings (physics/common/physics_interpolation).
 	# Camera tự lo việc bám theo trong _process nên tắt nội suy cho riêng nó
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_target_yaw = rotation.y
@@ -31,6 +30,9 @@ func _process(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, _target_yaw, 1.0 - exp(-rotate_smooth * delta))
 
 func _unhandled_input(event: InputEvent) -> void:
+	if GameState.ui_blocking:
+		_touch_index = -1
+		return
 	var half := get_viewport().get_visible_rect().size.x * 0.5
 	if event is InputEventScreenTouch:
 		if event.pressed and _touch_index == -1 and event.position.x >= half:
