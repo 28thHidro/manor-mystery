@@ -1,24 +1,34 @@
 extends Node3D
-## Giá đỡ camera: bám theo nhân vật, kéo nửa phải màn hình để xoay.
+## Giá đỡ camera: bám theo nhân vật mượt (không giật), kéo nửa phải màn hình để xoay.
 
 @export var target: CharacterBody3D
-@export var follow_smooth := 8.0      # độ mượt khi bám theo
-@export var rotate_speed := 0.006     # độ nhạy xoay (radian mỗi pixel)
 @export var height := 1.0             # điểm nhìn: ngang ngực nhân vật
+@export var rotate_speed := 0.006     # độ nhạy xoay (radian mỗi pixel)
+@export var rotate_smooth := 18.0     # độ mượt khi xoay (lớn = bám tay hơn)
 
 @onready var arm: SpringArm3D = $SpringArm3D
 
 var _touch_index := -1
+var _target_yaw := 0.0
 
 func _ready() -> void:
+	# Nội suy vật lý: nhân vật di chuyển mượt giữa các nhịp vật lý
+	get_tree().physics_interpolation = true
+	# Camera tự lo việc bám theo trong _process nên tắt nội suy cho riêng nó
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_target_yaw = rotation.y
 	if target:
+		arm.add_excluded_object(target.get_rid())
 		global_position = target.global_position + Vector3.UP * height
-		arm.add_excluded_object(target.get_rid())   # camera không va vào chính nhân vật
 
 func _process(delta: float) -> void:
-	if target:
-		var wanted := target.global_position + Vector3.UP * height
-		global_position = global_position.lerp(wanted, follow_smooth * delta)
+	if target == null:
+		return
+	# Lấy vị trí ĐÃ NỘI SUY của nhân vật để khớp đúng khung hình đang vẽ
+	var pos := target.get_global_transform_interpolated().origin
+	global_position = pos + Vector3.UP * height
+	# Xoay mượt về góc mà ngón tay đã kéo tới
+	rotation.y = lerp_angle(rotation.y, _target_yaw, 1.0 - exp(-rotate_smooth * delta))
 
 func _unhandled_input(event: InputEvent) -> void:
 	var half := get_viewport().get_visible_rect().size.x * 0.5
@@ -28,4 +38,4 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif not event.pressed and event.index == _touch_index:
 			_touch_index = -1
 	elif event is InputEventScreenDrag and event.index == _touch_index:
-		rotation.y -= event.relative.x * rotate_speed
+		_target_yaw -= event.relative.x * rotate_speed
