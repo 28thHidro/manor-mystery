@@ -14,6 +14,15 @@
 [ext_resource type="Script" path="res://scripts/world/narration_zone.gd" id="16_zone"]
 [ext_resource type="Script" path="res://scripts/world/chapter_director.gd" id="17_dir"]
 [ext_resource type="Script" path="res://scripts/world/bookshelf_books.gd" id="18_books"]
+[ext_resource type="PackedScene" path="res://assets/models/props/chinese_tea_table/chinese_tea_table.gltf" id="m_chinese_tea_table"]
+[ext_resource type="PackedScene" path="res://assets/models/props/vintage_grandfather_clock_01/vintage_grandfather_clock_01.gltf" id="m_vintage_grandfather_clock_01"]
+[ext_resource type="PackedScene" path="res://assets/models/props/ornate_mirror_01/ornate_mirror_01.gltf" id="m_ornate_mirror_01"]
+[ext_resource type="PackedScene" path="res://assets/models/props/vintage_oil_lamp/vintage_oil_lamp.gltf" id="m_vintage_oil_lamp"]
+[ext_resource type="PackedScene" path="res://assets/models/props/fancy_picture_frame_01/fancy_picture_frame_01.gltf" id="m_fancy_picture_frame_01"]
+[ext_resource type="PackedScene" path="res://assets/models/props/antique_ceramic_vase_01/antique_ceramic_vase_01.gltf" id="m_antique_ceramic_vase_01"]
+[ext_resource type="PackedScene" path="res://assets/models/props/marble_bust_01/marble_bust_01.gltf" id="m_marble_bust_01"]
+[ext_resource type="PackedScene" path="res://assets/models/props/wooden_bookshelf_worn/wooden_bookshelf_worn.gltf" id="m_wooden_bookshelf_worn"]
+[ext_resource type="PackedScene" path="res://assets/models/props/Rockingchair_01/Rockingchair_01.gltf" id="m_Rockingchair_01"]
 [ext_resource type="Texture2D" path="res://assets/textures/floor_marble_albedo.png" id="20_fa"]
 [ext_resource type="Texture2D" path="res://assets/textures/floor_marble_normal.png" id="21_fn"]
 [ext_resource type="Texture2D" path="res://assets/textures/floor_marble_rough.png" id="22_fr"]
@@ -289,46 +298,49 @@ material = SubResource("Mat_Gold")
 [node name="Props" type="Node3D" parent="."]
 
 [node name="TeaTable" type="CSGBox3D" parent="Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.4, 3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0.35, 3)
+visible = false
 use_collision = true
-size = Vector3(1.6, 0.8, 0.9)
-material = SubResource("Mat_WoodTex")
+size = Vector3(1.18, 0.7, 1.18)
+
+[node name="TeaTableModel" parent="Props" instance=ExtResource("m_chinese_tea_table")]
+transform = Transform3D(1.4, 0, 0, 0, 1.4, 0, 0, 0, 1.4, 4, 0, 3)
 
 [node name="Cup1" type="CSGCylinder3D" parent="Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.55, 0.84, 3.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 0.74, 3.25)
 radius = 0.06
 height = 0.08
 sides = 10
 material = SubResource("Mat_Porcelain")
 
 [node name="Cup2" type="CSGCylinder3D" parent="Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.45, 0.84, 2.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.3, 0.74, 2.8)
 radius = 0.06
 height = 0.08
 sides = 10
 material = SubResource("Mat_Porcelain")
 
 [node name="Teapot" type="CSGSphere3D" parent="Props"]
-transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 1, 4.1, 0.9, 3.25)
+transform = Transform3D(1, 0, 0, 0, 0.8, 0, 0, 0, 1, 4.05, 0.8, 3.3)
 radius = 0.12
 radial_segments = 10
 rings = 6
 material = SubResource("Mat_Porcelain")
 
 [node name="TableCandleBody" type="CSGCylinder3D" parent="Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0.86, 3.25)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.35, 0.76, 3.35)
 radius = 0.03
 height = 0.12
 sides = 8
 material = SubResource("Mat_Paper")
 
 [node name="TableCandleFlame" type="MeshInstance3D" parent="Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 0.95, 3.25)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.35, 0.85, 3.35)
 cast_shadow = 0
 mesh = SubResource("Mesh_Flame")
 
 [node name="TableCandleLight" type="OmniLight3D" parent="Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 1.15, 3.25)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.35, 1.05, 3.35)
 light_color = Color(1, 0.62, 0.3, 1)
 light_energy = 0.9
 light_specular = 0.2
@@ -336,7 +348,7 @@ omni_range = 3.5
 script = ExtResource("14_flick")
 
 [node name="BrassKey" type="Node3D" parent="Props"]
-transform = Transform3D(0.94, 0, 0.34, 0, 1, 0, -0.34, 0, 0.94, 3.85, 0.8, 2.85)
+transform = Transform3D(0.94, 0, 0.34, 0, 1, 0, -0.34, 0, 0.94, 3.85, 0.705, 2.8)
 script = ExtResource("12_pick")
 item_id = "key_brass"
 pickup_text = "Một chiếc chìa khoá đồng nằm cạnh bộ tách trà đã nguội từ lâu.
@@ -948,24 +960,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0.09, 0.32)
 size = Vector3(0.07, 0.18, 0.07)
 material = SubResource("Mat_WoodTex")
 
-[node name="ClockBody" type="CSGBox3D" parent="Decor"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 1.1, 1.5)
-use_collision = true
-size = Vector3(0.45, 2.2, 0.55)
-material = SubResource("Mat_WoodTex")
 
-[node name="ClockHead" type="CSGBox3D" parent="Decor"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.48, 2.35, 1.5)
 
-size = Vector3(0.5, 0.4, 0.65)
-material = SubResource("Mat_WoodTex")
-
-[node name="ClockFace" type="CSGCylinder3D" parent="Decor"]
-transform = Transform3D(-4.37114e-08, -1, 0, 1, -4.37114e-08, 0, 0, 0, 1, 9.21, 1.85, 1.5)
-radius = 0.17
-height = 0.02
-sides = 20
-material = SubResource("Mat_Porcelain")
 
 [node name="Art0Frame" type="CSGBox3D" parent="Decor"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.66, 2.35, 0.5)
@@ -1003,17 +999,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 2.35, -2.69000000000000
 size = Vector3(1.1, 0.8, 0.02)
 material = SubResource("Mat_PaintLand")
 
-[node name="Art3Frame" type="CSGBox3D" parent="Decor"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 2.35, -2.72)
 
-size = Vector3(0.9400000000000001, 1.1400000000000001, 0.05)
-material = SubResource("Mat_Frame")
-
-[node name="Art3Canvas" type="CSGBox3D" parent="Decor"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 2.35, -2.6900000000000004)
-
-size = Vector3(0.8, 1.0, 0.02)
-material = SubResource("Mat_PaintDark")
 
 [node name="EaselLegL" type="CSGBox3D" parent="Decor"]
 transform = Transform3D(0.985, -0.17, 0, 0.17, 0.985, 0, 0, 0, 1, -3.3, 0.9, -7.4)
@@ -1038,6 +1024,56 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.0, 1.35, -7.32)
 
 size = Vector3(0.86, 1.1, 0.01)
 material = SubResource("Mat_Paper")
+
+[node name="Clock" parent="Decor" instance=ExtResource("m_vintage_grandfather_clock_01")]
+transform = Transform3D(-4.37114e-08, 0, -1.1, 0, 1.1, 0, 1.1, 0, -4.37114e-08, 9.45, 0, 1.5)
+
+[node name="ClockCollider" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 1.2, 1.5)
+visible = false
+use_collision = true
+size = Vector3(0.5, 2.4, 0.7)
+
+[node name="BookshelfWorn" parent="Decor" instance=ExtResource("m_wooden_bookshelf_worn")]
+transform = Transform3D(-4.37114e-08, 0, -1.15, 0, 1.15, 0, 1.15, 0, -4.37114e-08, 9.4, 0, 8.3)
+
+[node name="BookshelfWornCollider" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.4, 1.2, 8.3)
+visible = false
+use_collision = true
+size = Vector3(0.7, 2.4, 1.6)
+
+[node name="RockingChair" parent="Decor" instance=ExtResource("m_Rockingchair_01")]
+transform = Transform3D(-0.919, 0, 0.919, 0, 1.3, 0, -0.919, 0, -0.919, -7.0, 0, 7.6)
+
+[node name="Mirror" parent="Decor" instance=ExtResource("m_ornate_mirror_01")]
+transform = Transform3D(-7.21238e-08, 0, 1.65, 0, 1.65, 0, -1.65, 0, -7.21238e-08, -9.69, 2.2, -1.2)
+
+[node name="Vase" parent="Decor" instance=ExtResource("m_antique_ceramic_vase_01")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.33, 2.55, 4.9)
+
+[node name="Pedestal" type="CSGBox3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.6, 0.55, -1.9)
+use_collision = true
+size = Vector3(0.45, 1.1, 0.45)
+material = SubResource("Mat_Porcelain")
+
+[node name="Bust" parent="Decor" instance=ExtResource("m_marble_bust_01")]
+transform = Transform3D(0.9, 0, 0.9, 0, 1.27, 0, -0.9, 0, 0.9, 7.6, 1.1, -1.9)
+
+[node name="OilLamp" parent="Decor" instance=ExtResource("m_vintage_oil_lamp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 1.1, -9.4)
+
+[node name="OilLampLight" type="OmniLight3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 1.55, -9.2)
+light_color = Color(1, 0.66, 0.35, 1)
+light_energy = 1.0
+light_specular = 0.2
+omni_range = 3.5
+script = ExtResource("14_flick")
+
+[node name="FrameA" parent="Decor" instance=ExtResource("m_fancy_picture_frame_01")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 4.6, 2.35, -2.7)
 
 [node name="Player" parent="." unique_id=1363513446 instance=ExtResource("1_4adyp")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 6)
