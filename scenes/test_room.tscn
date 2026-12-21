@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://c7731syrwp6lh" path="res://scenes/player.tscn" id="1_4adyp"]
 [ext_resource type="Script" uid="uid://dk6fd6oa8bved" path="res://scripts/camera_follow.gd" id="2_h8avn"]
+[ext_resource type="Script" uid="uid://cnjnk7fvavhtv" path="res://virtual_joystick.gd" id="3_h8avn"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_vqwjj"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
@@ -55,3 +56,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.959094, 9.536743e-07, -2.3
 script = ExtResource("2_h8avn")
 target = NodePath("../Player")
 offset = Vector3(0, 6, 4)
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=2070569304]
+
+[node name="Joystick" type="Control" parent="HUD" unique_id=669739352]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_h8avn")
