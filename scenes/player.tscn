@@ -29,4 +29,13 @@ visible = false
 [node name="Throwable" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 716512385) index="3" unique_id=2139637211]
 visible = false
 
+[node name="OmniLight3D" type="OmniLight3D" parent="." unique_id=2033638041]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0.5)
+light_color = Color(1, 0.6901961, 0.4, 1)
+light_energy = 2.0
+light_specular = 0.3
+shadow_opacity = 0.7
+shadow_blur = 2.0
+omni_range = 7.0
+
 [editable path="Model"]

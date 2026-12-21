@@ -1,64 +1,94 @@
 [gd_scene format=3 uid="uid://bdakvp3000ytb"]
 
 [ext_resource type="PackedScene" uid="uid://c7731syrwp6lh" path="res://scenes/player.tscn" id="1_4adyp"]
-[ext_resource type="Script" uid="uid://dk6fd6oa8bved" path="res://scripts/camera_follow.gd" id="2_h8avn"]
+[ext_resource type="Shader" uid="uid://bua8oqml5dl61" path="res://scripts/vignette.gdshader" id="2_vqwjj"]
 [ext_resource type="Script" uid="uid://cnjnk7fvavhtv" path="res://scripts/virtual_joystick.gd" id="3_h8avn"]
+[ext_resource type="Script" uid="uid://b3v4kwstymfaw" path="res://scripts/camera_rig.gd" id="3_vqwjj"]
+[ext_resource type="Script" uid="uid://bxoyvj58gkcxe" path="res://scripts/fps_label.gd" id="4_503t6"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_vqwjj"]
-sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
-ground_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
+[sub_resource type="Environment" id="Environment_503t6"]
+background_mode = 1
+background_color = Color(0.039215688, 0.047058824, 0.07058824, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.22745098, 0.25882354, 0.3764706, 1)
+ambient_light_energy = 0.4
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.101960786, 0.1254902, 0.1882353, 1)
+fog_density = 0.03
+adjustment_enabled = true
+adjustment_contrast = 1.1
+adjustment_saturation = 0.75
 
-[sub_resource type="Sky" id="Sky_503t6"]
-sky_material = SubResource("ProceduralSkyMaterial_vqwjj")
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sg3ht"]
+albedo_color = Color(0.23137255, 0.16470589, 0.13333334, 1)
 
-[sub_resource type="Environment" id="Environment_mous7"]
-background_mode = 2
-sky = SubResource("Sky_503t6")
-glow_enabled = true
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jumof"]
+albedo_color = Color(0.16862746, 0.1764706, 0.20784314, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_h8avn"]
+shader = ExtResource("2_vqwjj")
+shader_parameter/tint = Color(0, 0, 0, 1)
+shader_parameter/strength = 0.75
+shader_parameter/inner = 0.3
+shader_parameter/outer = 0.8
 
 [node name="TestRoom" type="Node3D" unique_id=1639516412]
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=586970717]
-environment = SubResource("Environment_mous7")
+environment = SubResource("Environment_503t6")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=879810923]
-transform = Transform3D(-0.8660254, -0.43301278, 0.25, 0, 0.49999997, 0.86602545, -0.50000006, 0.75, -0.43301266, 0, 0, 0)
+transform = Transform3D(0.8660254, -0.4698463, 0.17101008, 0, 0.34202015, 0.9396926, -0.5, -0.81379765, 0.29619813, 0, 0, 0)
+light_color = Color(0.56078434, 0.6392157, 0.7882353, 1)
+light_energy = 0.4
 shadow_enabled = true
+shadow_opacity = 0.8
+shadow_blur = 1.5
 
 [node name="Floor" type="CSGBox3D" parent="." unique_id=1390083029]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 use_collision = true
 size = Vector3(20, 0.5, 20)
+material = SubResource("StandardMaterial3D_sg3ht")
 
 [node name="WallNorth" type="CSGBox3D" parent="." unique_id=1366507143]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -10)
 use_collision = true
 size = Vector3(20, 3, 0.5)
+material = SubResource("StandardMaterial3D_jumof")
 
 [node name="WallSouth" type="CSGBox3D" parent="." unique_id=2144950693]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 10)
 use_collision = true
 size = Vector3(20, 3, 0.5)
+material = SubResource("StandardMaterial3D_jumof")
 
 [node name="WallWest" type="CSGBox3D" parent="." unique_id=1000615929]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 1.5, 0)
 use_collision = true
 size = Vector3(0.5, 3, 20)
+material = SubResource("StandardMaterial3D_jumof")
 
 [node name="WallEast" type="CSGBox3D" parent="." unique_id=1899833789]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 1.5, 0)
 use_collision = true
 size = Vector3(0.5, 3, 20)
+material = SubResource("StandardMaterial3D_jumof")
 
 [node name="Player" parent="." unique_id=1363513446 instance=ExtResource("1_4adyp")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.959094, 9.536743e-07, -2.3616295)
 
-[node name="Camera3D" type="Camera3D" parent="." unique_id=1130675473 node_paths=PackedStringArray("target")]
-script = ExtResource("2_h8avn")
-target = NodePath("../Player")
-offset = Vector3(0, 6, 4)
-
 [node name="HUD" type="CanvasLayer" parent="." unique_id=2070569304]
+
+[node name="Vignette" type="ColorRect" parent="HUD" unique_id=826418295]
+material = SubResource("ShaderMaterial_h8avn")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="Joystick" type="Control" parent="HUD" unique_id=669739352]
 layout_mode = 3
@@ -68,3 +98,24 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("3_h8avn")
+
+[node name="FPS" type="Label" parent="HUD" unique_id=1409895141]
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 60.0
+offset_bottom = 43.0
+theme_override_font_sizes/font_size = 24
+text = "FPS: 0"
+script = ExtResource("4_503t6")
+
+[node name="CameraRig" type="Node3D" parent="." unique_id=905463148 node_paths=PackedStringArray("target")]
+script = ExtResource("3_vqwjj")
+target = NodePath("../Player")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraRig" unique_id=1464675160]
+transform = Transform3D(1, 0, 0, 0, 0.57357645, 0.81915206, 0, -0.81915206, 0.57357645, 0, 0, 0)
+spring_length = 6.0
+margin = 0.2
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D" unique_id=598547501]
+fov = 50.0

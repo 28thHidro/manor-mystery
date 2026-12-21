@@ -14,7 +14,16 @@ func _physics_process(delta: float) -> void:
 		velocity += get_gravity() * delta
 
 	var input_dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var direction := Vector3(input_dir.x, 0, input_dir.y).normalized()
+	
+		# Hướng đi tính theo góc camera: đẩy lên = đi về phía camera đang nhìn
+	var cam := get_viewport().get_camera_3d()
+	var forward := -cam.global_basis.z
+	forward.y = 0
+	forward = forward.normalized()
+	var right := cam.global_basis.x
+	right.y = 0
+	right = right.normalized()
+	var direction := (right * input_dir.x - forward * input_dir.y).normalized()
 
 	if direction:
 		velocity.x = direction.x * speed
