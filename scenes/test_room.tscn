@@ -1,0 +1,57 @@
+[gd_scene format=3 uid="uid://bdakvp3000ytb"]
+
+[ext_resource type="PackedScene" uid="uid://c7731syrwp6lh" path="res://scenes/player.tscn" id="1_4adyp"]
+[ext_resource type="Script" uid="uid://dk6fd6oa8bved" path="res://scripts/camera_follow.gd" id="2_h8avn"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_vqwjj"]
+sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
+ground_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
+
+[sub_resource type="Sky" id="Sky_503t6"]
+sky_material = SubResource("ProceduralSkyMaterial_vqwjj")
+
+[sub_resource type="Environment" id="Environment_mous7"]
+background_mode = 2
+sky = SubResource("Sky_503t6")
+glow_enabled = true
+
+[node name="TestRoom" type="Node3D" unique_id=1639516412]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=586970717]
+environment = SubResource("Environment_mous7")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=879810923]
+transform = Transform3D(-0.8660254, -0.43301278, 0.25, 0, 0.49999997, 0.86602545, -0.50000006, 0.75, -0.43301266, 0, 0, 0)
+shadow_enabled = true
+
+[node name="Floor" type="CSGBox3D" parent="." unique_id=1390083029]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+use_collision = true
+size = Vector3(20, 0.5, 20)
+
+[node name="WallNorth" type="CSGBox3D" parent="." unique_id=1366507143]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -10)
+use_collision = true
+size = Vector3(20, 3, 0.5)
+
+[node name="WallSouth" type="CSGBox3D" parent="." unique_id=2144950693]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 10)
+use_collision = true
+size = Vector3(20, 3, 0.5)
+
+[node name="WallWest" type="CSGBox3D" parent="." unique_id=1000615929]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 1.5, 0)
+use_collision = true
+size = Vector3(0.5, 3, 20)
+
+[node name="WallEast" type="CSGBox3D" parent="." unique_id=1899833789]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 1.5, 0)
+size = Vector3(0.5, 3, 20)
+
+[node name="Player" parent="." unique_id=1363513446 instance=ExtResource("1_4adyp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.959094, 9.536743e-07, -2.3616295)
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1130675473 node_paths=PackedStringArray("target")]
+script = ExtResource("2_h8avn")
+target = NodePath("../Player")
+offset = Vector3(0, 6, 4)
