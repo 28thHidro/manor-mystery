@@ -14,19 +14,19 @@ shape = SubResource("CapsuleShape3D_im37l")
 
 [node name="Model" parent="." unique_id=722146827 instance=ExtResource("2_g2els")]
 
-[node name="Knife_Offhand" parent="Model/Rig/Skeleton3D/handslot_l" parent_id_path=PackedInt32Array(722146827, 1784702254) index="0" unique_id=1300584858]
+[node name="Knife_Offhand" parent="Model/Rig/Skeleton3D/handslot_l" parent_id_path=PackedInt32Array(722146827, 1865610377) index="0" unique_id=457966473]
 visible = false
 
-[node name="1H_Crossbow" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 1971643715) index="0" unique_id=1939366783]
+[node name="1H_Crossbow" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 716512385) index="0" unique_id=1403600971]
 visible = false
 
-[node name="2H_Crossbow" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 1971643715) index="1" unique_id=514682638]
+[node name="2H_Crossbow" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 716512385) index="1" unique_id=1513159945]
 visible = false
 
-[node name="Knife" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 1971643715) index="2" unique_id=1725148414]
+[node name="Knife" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 716512385) index="2" unique_id=715813318]
 visible = false
 
-[node name="Throwable" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 1971643715) index="3" unique_id=1216263208]
+[node name="Throwable" parent="Model/Rig/Skeleton3D/handslot_r" parent_id_path=PackedInt32Array(722146827, 716512385) index="3" unique_id=2139637211]
 visible = false
 
 [editable path="Model"]

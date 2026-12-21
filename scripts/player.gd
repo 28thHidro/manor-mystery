@@ -26,7 +26,10 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0, speed)
 		velocity.z = move_toward(velocity.z, 0, speed)
 		_play_anim(ANIM_IDLE)
-
+	# Lỡ rơi khỏi bản đồ thì đưa về giữa phòng
+	if global_position.y < -10:
+		global_position = Vector3(0, 1, 0)
+		velocity = Vector3.ZERO
 	move_and_slide()
 
 # Chỉ đổi animation khi khác cái đang chạy, chuyển mượt trong 0.2 giây

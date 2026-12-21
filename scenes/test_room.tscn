@@ -47,6 +47,7 @@ size = Vector3(0.5, 3, 20)
 
 [node name="WallEast" type="CSGBox3D" parent="." unique_id=1899833789]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 1.5, 0)
+use_collision = true
 size = Vector3(0.5, 3, 20)
 
 [node name="Player" parent="." unique_id=1363513446 instance=ExtResource("1_4adyp")]
