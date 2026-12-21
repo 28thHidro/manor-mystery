@@ -1,10 +1,13 @@
 extends SceneTree
-# Chạy: godot --headless --path . -s test_flow.gd
+# Kiểm tra toàn bộ chuỗi chơi: godot --headless --path . -s tests/test_flow.gd
 var step := 0
 var room: Node
 var player: Node
 var hud: Node
 var fails := 0
+
+func gs() -> Node:
+	return root.get_node("/root/GameState")
 
 func check(cond: bool, label: String) -> void:
 	print(("PASS " if cond else "FAIL ") + label)
@@ -29,60 +32,97 @@ func close_messages() -> void:
 func _process(_d: float) -> bool:
 	step += 1
 	match step:
-		5:
-			check(not hud.action_btn.visible, "no button far from objects")
+		120:
+			check(hud.card.visible, "intro character card shown")
+			check(gs().ui_blocking, "blocked during card")
+			hud.card._ready_to_close = true
+			hud.card.visible = false
+			hud.card.closed.emit()
+		125:
+			check(gs().objective_text == "Xem lá thư dưới sàn", "objective: read letter")
+			check(hud.obj_marker.target == room.get_node("Props/Letter"), "marker points to letter")
+			check(not gs().ui_blocking, "unblocked after card")
 			goto(Vector3(-2.4, 0.05, 6.0))
-		12:
+		132:
 			check(hud.action_btn.visible and hud.action_btn.text == "Xem", "button 'Xem' near letter")
 			player.try_interact()
-		14:
-			check(hud.msg_panel.visible and hud.msg_title.text == "Lá thư không ký tên", "letter message shown")
-			check(gs().ui_blocking, "movement blocked while reading")
-			check(gs().get_flag("read_letter"), "flag read_letter")
+		134:
+			check(hud.msg_panel.visible, "letter message shown")
+			check(gs().has_item("letter"), "letter goes into bag")
+			check(gs().objective_text == "Tìm chìa khoá ở bàn trà", "objective: find key")
 			close_messages()
-		16:
-			check(not gs().ui_blocking, "unblocked after closing")
 			goto(Vector3(0, 0.05, -1.8))
-		24:
-			check(hud.action_btn.text == "Mở", "button 'Mở' near door")
+		142:
 			player.try_interact()
-		26:
-			check(hud.msg_panel.visible and "khoá chặt" in hud.msg_text.text, "door locked message")
-			check(not room.get_node("Door").is_open, "door still closed")
+		144:
+			check(not room.get_node("Door").is_open, "door locked without key")
 			close_messages()
 			goto(Vector3(3.6, 0.05, 2.0))
-		34:
+		152:
 			check(hud.action_btn.text == "Nhặt", "button 'Nhặt' near key")
 			player.try_interact()
-		37:
-			check(gs().has_item("key_brass"), "key in inventory")
-			check(not is_instance_valid(room.get_node_or_null("Props/BrassKey")), "key removed from world")
+		155:
+			check(gs().has_item("key_brass"), "key in bag")
+			check(hud.pickup_name.text == "Chìa khoá đồng" or hud._pickup_queue.any(func(i): return i.id == "key_brass"), "pickup popup shows/queues key")
+			check(hud.pickup_icon.texture != null, "pickup popup has icon")
+			check(gs().objective_text == "Mở cánh cửa gỗ sồi", "objective: open door")
 			close_messages()
 			hud._open_inventory()
-		39:
-			check(hud.inv_panel.visible and hud.inv_list.get_child_count() >= 2, "inventory lists key")
+		158:
+			check(hud._slots.size() == 2, "inventory has 2 slots")
 			hud._close_inventory()
 			goto(Vector3(0, 0.05, -1.8))
-		47:
+		166:
 			player.try_interact()
-		49:
+		168:
 			check(room.get_node("Door").is_open, "door opened with key")
+			check(gs().objective_text == "Xem xét xưởng vẽ", "objective: studio")
 			close_messages()
-		140:
-			check(room.get_node("Door").rotation_degrees.y > 90.0, "door swung open")
-			goto(Vector3(0, 0.05, -7.0))
-		150:
-			player.velocity = Vector3.ZERO
-			check(player.global_position.z < -5.0, "player can be in room B")
+		250:
+			goto(Vector3(0, 0.05, -6.0))
+		260:
+			check(hud._narr_queue.size() > 0 or hud._narr_time > 0.0, "studio narration triggered")
 			goto(Vector3(0, 0.05, -8.6))
-		158:
-			check(hud.action_btn.text == "Xem", "button near portrait")
+		268:
 			player.try_interact()
-		160:
-			check(hud.msg_title.text == "Bức chân dung", "portrait message")
+		270:
+			check(gs().get_flag("saw_portrait"), "portrait seen")
+			check(gs().objective_text == "Tìm thứ gì đó để mở chiếc tủ", "objective: find tool")
+			close_messages()
+			goto(Vector3(4.5, 0.05, -8.4))
+		278:
+			check(hud.action_btn.text == "Phá khoá", "button 'Phá khoá' at cabinet")
+			player.try_interact()
+		280:
+			check(hud.msg_panel.visible and not hud.lockpick.visible, "cabinet needs a tool")
+			close_messages()
+			goto(Vector3(-6.0, 0.05, -4.6))
+		288:
+			player.try_interact()
+		290:
+			check(gs().has_item("hairpin"), "hairpin picked")
+			check(gs().objective_text == "Mở chiếc tủ khoá", "objective: open cabinet")
+			goto(Vector3(4.5, 0.05, -8.4))
+		298:
+			player.try_interact()
+		300:
+			check(hud.lockpick.visible, "lockpick opened")
+			check(gs().ui_blocking, "blocked during lockpick")
+			# chạm trượt: kim ở xa vùng sáng
+			hud.lockpick._needle = wrapf(hud.lockpick._spot + PI, 0, TAU)
+			var ev := InputEventScreenTouch.new(); ev.pressed = true; ev.position = Vector2(300, 300)
+			hud.lockpick._input(ev)
+			check(hud.lockpick.pins_done == 0 and hud.lockpick._shake > 0.0, "miss shakes, no pin")
+			# chạm trúng 3 lần
+			for i in 3:
+				hud.lockpick._needle = hud.lockpick._spot
+				hud.lockpick._input(ev)
+			check(hud.lockpick.pins_done == 3, "3 pins set")
+		340:
+			check(not hud.lockpick.visible, "lockpick closed after success")
+			check(room.get_node("Props/Cabinet").is_open, "cabinet open")
+			check(gs().has_item("photo_old"), "photo reward")
+			check(gs().objective_text.begins_with("Bản thử kết thúc"), "end objective")
 			print("RESULT fails=%d" % fails)
 			return true
 	return false
-
-func gs() -> Node:
-	return root.get_node("/root/GameState")

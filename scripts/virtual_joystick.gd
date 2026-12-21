@@ -11,6 +11,8 @@ const ACTIONS := ["move_up", "move_down", "move_left", "move_right"]
 const ACCENT := Color(1.0, 0.82, 0.55)   # màu vàng ấm như ánh đèn dầu
 
 var _touch_index := -1
+var _last_pos := Vector2.ZERO        # vị trí ngón trái lần cuối (để lọc nhầm ngón)
+const MAX_JUMP := 160.0             # 1 khung hình mà ngón "nhảy" xa hơn mức này = ngón khác
 var _center := Vector2.ZERO
 var _knob := Vector2.ZERO
 var _alpha := 0.0
@@ -41,13 +43,15 @@ func _input(event: InputEvent) -> void:
 			_touch_index = event.index
 			_center = event.position
 			_knob = _center
+			_last_pos = event.position
 			queue_redraw()
 		elif not event.pressed and event.index == _touch_index:
 			_touch_index = -1
 			_knob = _center
 			_release_actions()
 			queue_redraw()
-	elif event is InputEventScreenDrag and event.index == _touch_index:
+	elif event is InputEventScreenDrag and _touch_index != -1 and _is_my_finger(event):
+		_last_pos = event.position
 		var offset: Vector2 = event.position - _center
 		if follow_finger and offset.length() > radius:
 			_center = event.position - offset.normalized() * radius
@@ -56,6 +60,13 @@ func _input(event: InputEvent) -> void:
 		_knob = _center + offset
 		_apply(offset / radius)
 		queue_redraw()
+
+# Chỉ nhận đúng ngón đang giữ joystick: cùng số thứ tự VÀ không nhảy vọt sang chỗ khác.
+# (Trên Safari đôi khi số thứ tự ngón bị lẫn khi chạm 2 tay.)
+func _is_my_finger(event: InputEvent) -> bool:
+	if event.index != _touch_index:
+		return false
+	return event.position.distance_to(_last_pos) <= MAX_JUMP
 
 func _apply(v: Vector2) -> void:
 	if v.length() < deadzone:

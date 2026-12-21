@@ -7,6 +7,7 @@ extends Interactable
 @export var door_title := "Cánh cửa"
 @export_multiline var locked_text := "Cửa khoá chặt."
 @export_multiline var unlock_text := ""
+@export var open_flag := ""                    # cờ bật lên khi cửa mở
 
 @onready var panel: CSGBox3D = $Panel
 
@@ -30,6 +31,8 @@ func interact(_player: Node) -> void:
 	if unlock_text != "":
 		GameState.show_message(door_title, unlock_text)
 	panel.use_collision = false
+	if open_flag != "":
+		GameState.set_flag(open_flag, true)
 	var tw := create_tween()
 	tw.tween_property(self, "rotation_degrees:y", rotation_degrees.y + open_angle, 1.4) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

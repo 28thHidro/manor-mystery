@@ -8,9 +8,17 @@ signal message_requested(title: String, text: String)
 signal toast_requested(text: String)
 signal interact_requested               # HUD bấm nút tương tác
 signal blocking_changed(blocking: bool)
+signal item_added(item: Dictionary)
+signal flag_changed(flag: String, value: Variant)
+signal narration_requested(lines: Array)          # [[người nói, câu], ...]
+signal objective_changed(text: String, target: Node3D)
+signal lockpick_requested(pins: int, on_done: Callable)
+signal character_card_requested(card: Dictionary, on_done: Callable)
 
 var items: Array[Dictionary] = []
 var flags := {}
+var objective_text := ""
+var objective_target: Node3D = null
 var ui_blocking := false:               # đang đọc thoại / mở túi đồ thì nhân vật đứng yên
 	set(value):
 		if ui_blocking != value:
@@ -29,12 +37,14 @@ func _add_key_action(action: String, key: Key) -> void:
 	InputMap.action_add_event(action, ev)
 
 # ---------- Túi đồ ----------
-func add_item(id: String, item_name: String, desc: String) -> void:
+func add_item(id: String) -> void:
 	if has_item(id):
 		return
-	items.append({"id": id, "name": item_name, "desc": desc})
+	var it := ItemDB.get_item(id)
+	items.append(it)
 	inventory_changed.emit()
-	toast_requested.emit("Đã nhặt: " + item_name)
+	item_added.emit(it)
+	set_flag("got_" + id)
 
 func has_item(id: String) -> bool:
 	for it in items:
@@ -50,7 +60,10 @@ func remove_item(id: String) -> void:
 
 # ---------- Cờ cốt truyện ----------
 func set_flag(flag: String, value: Variant = true) -> void:
+	if flags.get(flag) == value:
+		return
 	flags[flag] = value
+	flag_changed.emit(flag, value)
 
 func get_flag(flag: String, default: Variant = false) -> Variant:
 	return flags.get(flag, default)
@@ -58,3 +71,25 @@ func get_flag(flag: String, default: Variant = false) -> Variant:
 # ---------- Giao diện ----------
 func show_message(title: String, text: String) -> void:
 	message_requested.emit(title, text)
+
+## Người dẫn chuyện / nhân vật tự nói. Mỗi dòng dạng "Người nói|Câu nói" hoặc chỉ "Câu nói".
+func narrate(lines: Array) -> void:
+	var parsed := []
+	for l in lines:
+		var parts := str(l).split("|", true, 1)
+		if parts.size() == 2:
+			parsed.append([parts[0], parts[1]])
+		else:
+			parsed.append(["", parts[0]])
+	narration_requested.emit(parsed)
+
+func set_objective(text: String, target: Node3D = null) -> void:
+	objective_text = text
+	objective_target = target
+	objective_changed.emit(text, target)
+
+func start_lockpick(pins: int, on_done: Callable) -> void:
+	lockpick_requested.emit(pins, on_done)
+
+func show_character_card(card: Dictionary, on_done: Callable = Callable()) -> void:
+	character_card_requested.emit(card, on_done)
