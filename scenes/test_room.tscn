@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://c7731syrwp6lh" path="res://scenes/player.tscn" id="1_4adyp"]
 [ext_resource type="Script" uid="uid://dk6fd6oa8bved" path="res://scripts/camera_follow.gd" id="2_h8avn"]
-[ext_resource type="Script" uid="uid://cnjnk7fvavhtv" path="res://virtual_joystick.gd" id="3_h8avn"]
+[ext_resource type="Script" uid="uid://cnjnk7fvavhtv" path="res://scripts/virtual_joystick.gd" id="3_h8avn"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_vqwjj"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
