@@ -136,7 +136,33 @@ var _amb: AudioStreamPlayer
 var _amb_name := ""
 var cinematic := false
 
+var muted := false
+
+## Tạo bus âm thanh: SFX + Ambience đi qua lọc cắt chói (lowpass) và bộ giới hạn ở Master
+func _ensure_buses() -> void:
+	if AudioServer.get_bus_index("SFX") != -1:
+		return
+	var master := AudioServer.get_bus_index("Master")
+	if AudioServer.get_bus_effect_count(master) == 0:
+		var lim := AudioEffectHardLimiter.new()
+		lim.ceiling_db = -3.0
+		AudioServer.add_bus_effect(master, lim)
+	for b in [["SFX", -4.0, 6000.0], ["Ambience", -12.0, 3500.0]]:
+		AudioServer.add_bus()
+		var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, b[0])
+		AudioServer.set_bus_volume_db(i, b[1])
+		AudioServer.set_bus_send(i, "Master")
+		var lp := AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = b[2]
+		AudioServer.add_bus_effect(i, lp)
+
+func set_muted(on: bool) -> void:
+	muted = on
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), on)
+
 func sfx(name: String, volume_db := 0.0) -> void:
+	_ensure_buses()
 	var path := "res://assets/audio/%s.ogg" % name
 	if not ResourceLoader.exists(path):
 		return
@@ -147,6 +173,7 @@ func sfx(name: String, volume_db := 0.0) -> void:
 			break
 	if p == null:
 		p = AudioStreamPlayer.new()
+		p.bus = "SFX"
 		add_child(p)
 		_sfx_pool.append(p)
 	p.stream = load(path)
@@ -154,7 +181,8 @@ func sfx(name: String, volume_db := 0.0) -> void:
 	p.play()
 
 ## Nền âm thanh lặp (chuyển mượt khi đổi trong nhà / ngoài trời)
-func set_ambience(name: String, volume_db := -10.0) -> void:
+func set_ambience(name: String, volume_db := -6.0) -> void:
+	_ensure_buses()
 	if name == _amb_name:
 		return
 	_amb_name = name
@@ -171,6 +199,7 @@ func set_ambience(name: String, volume_db := -10.0) -> void:
 		return
 	st.loop = true
 	_amb = AudioStreamPlayer.new()
+	_amb.bus = "Ambience"
 	_amb.stream = st
 	_amb.volume_db = -40.0
 	add_child(_amb)

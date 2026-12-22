@@ -58,6 +58,7 @@ var dialogue: Control
 var pages: Control
 var map_view: Control
 var map_btn: Control
+var sound_btn: Control
 var room_label: Label
 
 func _ready() -> void:
@@ -184,6 +185,15 @@ func _build_map_button() -> void:
 	add_child(map_btn)
 	_place(map_btn, Vector2(1, 0), Vector2(-32 * 4 - 56, 30))
 	map_btn.pressed.connect(_open_map)
+	sound_btn = TouchButton.new()
+	sound_btn.radius = 24.0
+	sound_btn.font_size = 13
+	sound_btn.text = "Tiếng: Bật"
+	add_child(sound_btn)
+	_place(sound_btn, Vector2(1, 0), Vector2(-32 * 7 - 56, 30))
+	sound_btn.pressed.connect(func():
+		GameState.set_muted(not GameState.muted)
+		sound_btn.text = "Tiếng: Tắt" if GameState.muted else "Tiếng: Bật")
 
 var _bars: Array[ColorRect] = []
 
@@ -409,6 +419,7 @@ func _update_buttons() -> void:
 	action_btn.visible = focus_ok and not blocking
 	bag_btn.visible = not blocking
 	map_btn.visible = not blocking
+	sound_btn.visible = not blocking
 	obj_box.visible = GameState.objective_text != "" and not blocking
 
 func _process(delta: float) -> void:
