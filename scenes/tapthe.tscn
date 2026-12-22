@@ -6,18 +6,29 @@
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="4_cam"]
 [ext_resource type="Script" path="res://scripts/fps_label.gd" id="5_fps"]
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="6_hud"]
-[ext_resource type="Script" path="res://scripts/world/vn/tapthe.gd" id="8_dress"]
+[ext_resource type="Script" path="res://scripts/world/vn/khu_pho.gd" id="8_dress"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
+sky_top_color = Color(0.03, 0.04, 0.09, 1)
+sky_horizon_color = Color(0.2, 0.14, 0.14, 1)
+ground_bottom_color = Color(0.02, 0.02, 0.03, 1)
+ground_horizon_color = Color(0.2, 0.14, 0.14, 1)
+sun_angle_max = 4.0
+sun_curve = 0.3
+
+[sub_resource type="Sky" id="Sky"]
+sky_material = SubResource("SkyMat")
 
 [sub_resource type="Environment" id="Env"]
-background_mode = 1
-background_color = Color(0.06, 0.07, 0.1, 1)
+background_mode = 2
+sky = SubResource("Sky")
 ambient_light_source = 2
 ambient_light_color = Color(0.4, 0.44, 0.52, 1)
 ambient_light_energy = 0.3
 tonemap_mode = 2
 fog_enabled = true
-fog_light_color = Color(0.12, 0.14, 0.2, 1)
-fog_density = 0.02
+fog_light_color = Color(0.16, 0.13, 0.14, 1)
+fog_density = 0.016
 glow_enabled = true
 glow_intensity = 0.7
 glow_strength = 1.1

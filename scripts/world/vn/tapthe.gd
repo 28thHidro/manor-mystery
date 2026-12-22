@@ -256,19 +256,7 @@ func wires(a: Vector3, b: Vector3, count := 4, sag := 0.5) -> void:
 
 # ============================ sân ============================
 func _courtyard() -> void:
-	bx(Vector3(-18, -0.3, 0), Vector3(18, 0, 20), "nen_san", 1)
-	# cây bàng to giữa sân
-	var t := Vector3(-6.5, 0, 9.0)
-	cy(t, 0.42, 3.2, "go_toi", 2, 10, 0.32)
-	for k in 5:
-		var a := k * TAU / 5.0
-		var dir := Vector3(cos(a), 0.55, sin(a)).normalized()
-		var p := t + Vector3(0, 3.0, 0)
-		var bs := Basis.looking_at(dir, Vector3.UP)
-		bxf(Transform3D(bs, p + dir * 1.1), Vector3(0.22, 0.22, 2.4), "go_toi")
-		for j in 3:
-			sph(p + dir * (2.0 + j * 0.6) + Vector3(sin(k * 3.0 + j) * 0.5, 0.6 + j * 0.2, cos(k + j) * 0.5), 1.0 + 0.2 * j, "leaf", 0.55)
-	sph(t + Vector3(0, 5.2, 0), 2.0, "leaf", 0.5)
+	bx(Vector3(-20, -0.3, 0), Vector3(17, 0, 34), "nen_san", 1)
 	# cột điện + bó dây chằng chịt vào nhà
 	var pole := Vector3(4.5, 0, 6.5)
 	bx(pole + Vector3(-0.15, 0, -0.15), pole + Vector3(0.15, 8.5, 0.15), "be_tong", 2)
@@ -433,6 +421,12 @@ func _corridor() -> void:
 	for k in 4:
 		bx(Vector3(7.35 + k * 0.2, y + 0.4, 0.05), Vector3(7.5 + k * 0.2, y + 0.43, 0.32), "nhua_do" if k % 2 else "nhua_xanh")
 	laundry(Vector3(-11.8, y + 2.5, 1.2), Vector3(-4.0, y + 2.45, 1.2), 3)
+	prop("plastic_crate_02", Vector3(-7.5, y, 0.35), 10.0, 0.9)
+	prop("plastic_crate_02", Vector3(-7.5, y + 0.3, 0.35), 35.0, 0.9)
+	prop("wooden_broom", Vector3(2.2, y, 0.1), 0.0, 1.0, false)
+	prop("trashbag", Vector3(-5.6, y, 0.4), 0.0, 0.8)
+	prop("potted_plant_04", Vector3(10.5, y, 1.1), 0.0, 0.8)
+	prop("SchoolChair_01", Vector3(-1.0, y, 0.9), 70.0, 1.0)
 	laundry(Vector3(4.0, y + 2.5, 1.25), Vector3(11.8, y + 2.5, 1.25), 7)
 	# công tơ điện + dây
 	for k in 3:
@@ -485,26 +479,15 @@ func _apartment() -> void:
 	bx(Vector3(AX0, y + FH - 0.2, BD), Vector3(AX1, y + FH, -0.25), "be_tong", 1)
 	var fan := Node3D.new()
 	fan.set_script(SPIN)
-	fan.position = Vector3(5.0, y + 2.45, -2.8)
+	fan.position = Vector3(5.0, y + FH - 0.2, -2.8)
 	add_child(fan)
-	var hub := MeshInstance3D.new()
-	var hc := CylinderMesh.new()
-	hc.top_radius = 0.09
-	hc.bottom_radius = 0.12
-	hc.height = 0.12
-	hub.mesh = hc
-	hub.material_override = m("vai2")
-	fan.add_child(hub)
-	for k in 3:
-		var bl := MeshInstance3D.new()
-		var bb := BoxMesh.new()
-		bb.size = Vector3(0.14, 0.012, 0.6)
-		bl.mesh = bb
-		bl.material_override = m("vai2")
-		var bs := Basis(Vector3.UP, k * TAU / 3.0)
-		bl.transform = Transform3D(bs * Basis(Vector3.FORWARD, 0.12), bs * Vector3(0, -0.02, 0.4))
-		fan.add_child(bl)
-	cy(Vector3(5.0, y + 2.5, -2.8), 0.012, 0.32, "inox", 0, 6)
+	var fm := prop("ceiling_fan", Vector3.ZERO, 0.0, 1.0, false, false)
+	remove_child(fm)
+	fan.add_child(fm)
+	var fab := AABB()
+	for mi in fm.find_children("*", "MeshInstance3D", true, false):
+		fab = fab.merge((mi as MeshInstance3D).get_aabb())
+	fm.position.y = -fab.end.y
 	neon(Vector3(5.0, y + 2.3, AZK + 0.05), 0.0, 1.1)
 	# giường gỗ, chiếu, chăn hoa, màn
 	var g := Vector3(AX0 + 1.0, y, -4.3)
@@ -523,16 +506,8 @@ func _apartment() -> void:
 	prop("painted_wooden_cabinet", Vector3(AX1 - 0.35, y, -4.6), -90.0, 0.95)
 	var tv := Vector3(AX1 - 0.45, y, -2.4)
 	bx(tv + Vector3(-0.3, 0, -0.55), tv + Vector3(0.3, 0.75, 0.55), "go_toi", 2)
-	bx(tv + Vector3(-0.25, 0.75, -0.3), tv + Vector3(0.25, 1.2, 0.3), "toi")
-	var scr := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.44, 0.34)
-	scr.mesh = qm
-	scr.material_override = color_mat(Color(0.35, 0.42, 0.45), 0.2, 0.5)
-	scr.position = tv + Vector3(-0.251, 0.97, 0)
-	scr.rotation.y = -PI * 0.5
-	add_child(scr)
-	bx(tv + Vector3(-0.02, 1.2, -0.01), tv + Vector3(0.0, 1.55, 0.01), "inox")
+	prop("television_02", tv + Vector3(0, 0.75, 0), -90.0, 1.0, false)
+	prop("cassette_player", tv + Vector3(0.05, 0.75, -0.42), -90.0, 1.0, false)
 	bx(Vector3(4.0, y + 0.74, -1.05), Vector3(5.2, y + 0.79, -0.45), "go_toi", 2)
 	for sx: float in [4.05, 5.15]:
 		for sz: float in [-1.0, -0.5]:
@@ -553,7 +528,16 @@ func _apartment() -> void:
 	candle(tt + Vector3(-0.17, 0.05, -0.3), true, 0.35, 3.0)
 	# lịch, đồng hồ, phích nước
 	board("lich", Vector3(AX0 + 0.013, y + 1.8, -2.0), PI * 0.5, 0.26, 0.36)
-	prop("vintage_telephone_wall_clock", Vector3(AX0 + 0.04, y + 2.3, -1.2), 90.0, 1.0, false, false)
+	prop("wall_clock", Vector3(AX0 + 0.03, y + 2.3, -1.2), 90.0, 1.0, false, false)
+	prop("alarm_clock_01", Vector3(4.3, y + 0.79, -0.9), 20.0, 1.0, false)
+	prop("binder_notebook", Vector3(4.6, y + 0.79, -0.75), 80.0, 1.0, false)
+	prop("vintage_electric_kettle", Vector3(AX1 - 0.4, y + 0.75, -1.9), 0.0, 1.0, false)
+	prop("plastic_monobloc_chair_01", Vector3(3.4, y, -1.6), 130.0, 1.0)
+	prop("wooden_stool_01", Vector3(6.6, y, -3.4), 0.0, 1.0)
+	prop("plastic_crate_01", Vector3(AX0 + 0.35, y, -1.0), 0.0, 0.9)
+	prop("vintage_suitcase", Vector3(AX0 + 0.5, y + 2.0, -4.3), 90.0, 0.9, false)
+	bx(Vector3(AX0, y + 1.98, -5.4), Vector3(AX0 + 0.45, y + 2.02, -3.2), "go_toi")
+
 	cy(Vector3(5.3, y + 0.79, -0.7), 0.06, 0.34, "nhua_do", 0, 12, 0.055)
 	cy(Vector3(5.3, y + 1.13, -0.7), 0.035, 0.06, "inox", 0, 10)
 	_dust(Vector3(5.0, y + 1.5, -2.8), Vector3(5.0, 2.4, 4.5))
@@ -574,6 +558,12 @@ func _kitchen() -> void:
 	prop("pot_enamel_01", Vector3(AX0 + 0.3, y + 1.06, -7.6), 0.0, 1.0, false)
 	prop("wooden_cutting_board", Vector3(AX0 + 0.3, y + 0.84, -6.8), 90.0, 1.0, false)
 	prop("wooden_bucket_01", Vector3(6.8, y, -8.5), 0.0, 1.0)
+	prop("small_lpg_tank", Vector3(AX0 + 0.3, y, -6.2), 0.0, 0.9)
+	prop("jug_01", Vector3(AX0 + 0.3, y + 0.84, -8.2), 0.0, 1.0, false)
+	prop("painted_wooden_shelves", Vector3(5.5, y, -8.6), 0.0, 0.9)
+	prop("plastic_broom", Vector3(AX1 - 0.15, y, -5.9), 0.0, 1.0, false)
+	prop("dustpan", Vector3(AX1 - 0.4, y, -5.95), 0.0, 1.0, false)
+	prop("plastic_jerrycan", Vector3(6.0, y, -8.5), 30.0, 0.9)
 	cy(Vector3(7.4, y, -8.4), 0.26, 0.5, "nhua_xanh", 2, 14, 0.3)
 	bx(Vector3(AX1 - 0.5, y, -7.2), Vector3(AX1, y + 1.6, -6.2), "go_toi", 2)          # chạn bát
 	for k in 3:
