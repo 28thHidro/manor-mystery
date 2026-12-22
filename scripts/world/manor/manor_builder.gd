@@ -5,7 +5,11 @@ extends Node3D
 ## Hình khối gộp theo vật liệu thành vài mesh lớn → ít lệnh vẽ, chạy nhẹ trên iPhone.
 ## Mở scene trong Godot là thấy ngay (script @tool).
 
-const L = preload("res://scripts/data/manor_layout.gd")
+## Sơ đồ nhà (mặc định biệt thự chương 1); có thể thay bằng sơ đồ khác (vd tầng trệt mẫu)
+@export var layout_script: Script
+## Chỉ dựng phần trong nhà (bỏ vườn, mặt tiền, mái) — dùng cho cảnh thử nghiệm
+@export var interior_only := false
+var L: Script = preload("res://scripts/data/manor_layout.gd")
 const T := 0.12            # độ dày một lớp tường
 const TEX := "res://assets/textures/"
 const ACG := "res://assets/textures/acg/"
@@ -35,6 +39,8 @@ func _ready() -> void:
 	build()
 
 func build() -> void:
+	if layout_script:
+		L = layout_script
 	for c in get_children():
 		c.queue_free()
 	_tools.clear()
@@ -51,14 +57,15 @@ func build() -> void:
 		if r.get("roof", false):
 			_group = "exterior"
 			_roof(r)
-	_group = "exterior"
-	_exterior()
-	_group = "garden"
-	_yoff = GY
-	_garden()
-	_yoff = 0.0
-	_group = "exterior"
-	_front_steps()
+	if not interior_only:
+		_group = "exterior"
+		_exterior()
+		_group = "garden"
+		_yoff = GY
+		_garden()
+		_yoff = 0.0
+		_group = "exterior"
+		_front_steps()
 	var si := 0
 	for s in L.STAIRS:
 		_group = "stair%d" % si
@@ -183,6 +190,25 @@ func mat(name: String) -> Material:
 				m.albedo_texture = load(TEX + "plaster_albedo.png")
 				m.albedo_color = Color(1.25, 1.18, 1.05)
 				m.roughness = 0.8
+		"trial_floor":
+			m.albedo_texture = load(TEX + "trial_floor_albedo.jpg")
+			m.uv1_scale = Vector3(1.0 / 1.6, 1.0 / 1.6, 1.0 / 1.6)
+			m.roughness = 0.35
+			m.metallic_specular = 0.6
+		"trial_wall":
+			m.albedo_texture = load(TEX + "trial_wall_albedo.jpg")
+			m.uv1_scale = Vector3(0.6, 0.6, 0.6)
+			m.roughness = 0.9
+		"trial_wood", "trial_wood_light":
+			m.albedo_texture = load(TEX + "trial_wood_albedo.jpg")
+			m.uv1_scale = Vector3(1.0, 1.0, 1.0)
+			m.roughness = 0.55
+			if name == "trial_wood_light":
+				m.albedo_color = Color(1.35, 1.25, 1.15)
+		"trial_ceiling":
+			m.albedo_texture = load(TEX + "trial_wall_albedo.jpg")
+			m.albedo_color = Color(0.75, 0.75, 0.78)
+			m.uv1_scale = Vector3(0.5, 0.5, 0.5)
 		"parquet2":
 			_acg(m, "WoodFloor007", 0.5, Color(0.8, 0.7, 0.62))
 		"stone_trim":
@@ -260,7 +286,7 @@ func mat(name: String) -> Material:
 	return m
 
 ## Vật liệu theo phong cách vẽ tay: ánh sáng bọc mềm, không bóng loáng, viền sáng nhẹ
-const STYLIZED := ["lena_paper", "lena_floor", "painted_wood", "painted_wood_dark", "cream_paint", "curtain_red", "rug_blue", "linen", "brass", "porcelain", "glass_jar", "black", "leather"]
+const STYLIZED := ["trial_floor", "trial_wall", "trial_wood", "trial_wood_light", "trial_ceiling", "lena_paper", "lena_floor", "painted_wood", "painted_wood_dark", "cream_paint", "curtain_red", "rug_blue", "linen", "brass", "porcelain", "glass_jar", "black", "leather"]
 
 static func stylize(m: BaseMaterial3D) -> void:
 	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
@@ -407,7 +433,8 @@ const WIN_H := 2.2
 
 func _win_rows(r: Dictionary) -> Array:
 	var y: float = L.floor_y(r["floor"])
-	return [y + 1.1, y + 5.6] if r.get("h", 4.6) > 6.0 else [y + 1.1]
+	var h: float = r.get("h", 4.6)
+	return [y + 1.1, y + minf(5.6, h - 2.6)] if h > 6.0 else [y + 1.1]
 
 ## Ô cửa sổ thật (khoét xuyên tường) của phòng r trên cạnh k: [từ, đáy, đến, đỉnh]
 func _window_cuts(r: Dictionary, k: String) -> Array:
@@ -484,8 +511,11 @@ func _room_slab(r: Dictionary) -> void:
 		box(Vector3(p[0], y - 0.06, p[1]), Vector3(p[2], y, p[3]), r.get("floor_mat", "parquet"))
 		if r["floor"] != "ground" or r["id"] == "kitchen":
 			box(Vector3(p[0], y - 0.32, p[1]), Vector3(p[2], y - 0.06, p[3]), "ceiling", false)
-	# thảm cho vài phòng
 	var rc: Array = r["rect"]
+	if r.get("ceiling", false):
+		var top: float = y + r.get("h", 4.6)
+		box(Vector3(rc[0], top, rc[1]), Vector3(rc[2], top + 0.3, rc[3]), r.get("ceiling_mat", "ceiling"))
+	# thảm cho vài phòng
 	match r["id"]:
 		"gallery":
 			box(Vector3(-13.4, y, -12.2), Vector3(13.4, y + 0.012, -11.3), "carpet", false)
@@ -865,6 +895,8 @@ func _window(w: Array) -> void:
 					_panel(along_x, face + sgn * 0.03, sgn, c + cx, bottom, 0.38, sill + wh + 0.3 - bottom, 0.05, curtain)
 				_panel(along_x, face + sgn * 0.02, sgn, c, sill + wh + 0.34, ww + 1.1, 0.04, 0.04, "gold")
 			else:
+				if interior_only:
+					continue
 				_group = "exterior"
 
 ## Tấm phẳng dán lên mặt tường: tâm ngang `c`, đáy `y0`, rộng w, cao h, dày d, lồi theo `sgn`
