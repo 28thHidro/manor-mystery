@@ -61,7 +61,7 @@ script = ExtResource("7_build")
 script = ExtResource("8_dress")
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.05, 28)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -0.55, 28)
 
 [node name="Martha" parent="." instance=ExtResource("10_martha")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.4)

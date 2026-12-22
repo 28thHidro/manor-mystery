@@ -25,7 +25,7 @@ def save(img, path, blur=0.6):
     Image.fromarray((img * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(blur)).save(path)
 
 def portrait(name, bg, skin, hair, dress, seed, long_hair=True, man=False, faceless=True):
-    W, H = 256, 320; s, c = surf(W, H)
+    W, H = 256, 320; s, c = surf(W * 2, H * 2); c.scale(2, 2)
     g = cairo.RadialGradient(W * 0.5, H * 0.35, 10, W * 0.5, H * 0.45, W * 0.9)
     g.add_color_stop_rgb(0, *[min(1, v * 1.6) for v in bg]); g.add_color_stop_rgb(1, *[v * 0.4 for v in bg])
     c.set_source(g); c.paint()
@@ -62,21 +62,21 @@ def portrait(name, bg, skin, hair, dress, seed, long_hair=True, man=False, facel
         for ex in (-13, 13):
             c.save(); c.translate(cx + ex, cy - 2); c.scale(1, 0.55); c.arc(0, 0, 5, 0, 2 * math.pi); c.fill(); c.restore()
         c.set_source_rgba(0.5, 0.18, 0.16, 0.8); c.move_to(cx - 8, cy + 26); c.curve_to(cx - 2, cy + 29, cx + 2, cy + 29, cx + 8, cy + 26); c.set_line_width(2.5); c.stroke()
-    img = painterly(to_np(s, W, H), seed)
-    save(img, os.path.join(D, 'paintings', name + '.png'))
+    img = painterly(to_np(s, W * 2, H * 2), seed)
+    save(img, os.path.join(D, 'paintings', name + '.png'), 0.3)
 
 def blank_canvas():
-    W, H = 256, 320; s, c = surf(W, H); c.set_source_rgb(0.62, 0.57, 0.48); c.paint()
+    W, H = 256, 320; s, c = surf(W * 2, H * 2); c.scale(2, 2); c.set_source_rgb(0.62, 0.57, 0.48); c.paint()
     c.set_source_rgba(0.25, 0.2, 0.16, 0.35); c.set_line_width(1.5)
     cx, cy = W / 2, H * 0.36     # nét phác than chì: một bóng người mờ
     c.save(); c.translate(cx, cy); c.scale(1, 1.28); c.arc(0, 0, 36, 0, 2 * math.pi); c.restore(); c.stroke()
     c.move_to(cx - 110, H); c.curve_to(cx - 100, cy + 95, cx - 40, cy + 75, cx, cy + 78)
     c.curve_to(cx + 40, cy + 75, cx + 100, cy + 95, cx + 110, H); c.stroke()
-    img = to_np(s, W, H); img *= (0.95 + 0.06 * tile_noise(H, W, 0.3, 2, 9)[..., None])
+    img = to_np(s, W * 2, H * 2); img *= (0.95 + 0.06 * tile_noise(H * 2, W * 2, 0.3, 2, 9)[..., None])
     save(np.clip(img, 0, 1), os.path.join(D, 'paintings', 'blank.png'), 0.4)
 
 def landscape():
-    W, H = 384, 256; s, c = surf(W, H)
+    W, H = 384, 256; s, c = surf(W * 2, H * 2); c.scale(2, 2)
     g = cairo.LinearGradient(0, 0, 0, H); g.add_color_stop_rgb(0, 0.16, 0.2, 0.26); g.add_color_stop_rgb(1, 0.42, 0.44, 0.42)
     c.set_source(g); c.paint()
     c.set_source_rgb(0.1, 0.12, 0.12)
@@ -89,7 +89,7 @@ def landscape():
     for wx in (162, 187, 212):
         c.rectangle(wx, 140, 10, 14); c.fill()
     c.set_source_rgba(0.75, 0.78, 0.8, 0.35); c.rectangle(0, H * 0.7, W, H * 0.3); c.fill()
-    save(painterly(to_np(s, W, H), 77), os.path.join(D, 'paintings', 'landscape.png'))
+    save(painterly(to_np(s, W * 2, H * 2), 77), os.path.join(D, 'paintings', 'landscape.png'), 0.3)
 
 random.seed(3)
 portrait('model_1', (0.25, 0.12, 0.1), (0.85, 0.7, 0.6), (0.25, 0.15, 0.08), (0.35, 0.1, 0.12), 11)

@@ -143,6 +143,7 @@ func _ignore_all(n: Node) -> void:
 # ================= Dựng giao diện =================
 func _build_objective() -> void:
 	obj_marker = ObjectiveMarker.new()
+	obj_marker.visible = false          # không chỉ đường: người chơi tự tìm (chỉ còn dòng nhiệm vụ)
 	add_child(obj_marker)
 	obj_box = HBoxContainer.new()
 	obj_box.alignment = BoxContainer.ALIGNMENT_END

@@ -25,6 +25,9 @@ func _acg(m: StandardMaterial3D, id: String, scale: float, tint := Color(1, 1, 1
 var _mats := {}
 var _tools := {}           # "nhóm/vật liệu" → SurfaceTool (gộp theo từng phòng để mỗi phòng nhận đèn riêng)
 var _group := "misc"
+## Vườn thấp hơn nền nhà (nhà xây trên nền cao, có bậc thềm dẫn lên)
+const GY := -0.6
+var _yoff := 0.0
 var _body: StaticBody3D
 var built := false
 
@@ -51,7 +54,11 @@ func build() -> void:
 	_group = "exterior"
 	_exterior()
 	_group = "garden"
+	_yoff = GY
 	_garden()
+	_yoff = 0.0
+	_group = "exterior"
+	_front_steps()
 	var si := 0
 	for s in L.STAIRS:
 		_group = "stair%d" % si
@@ -277,6 +284,8 @@ func add_mesh(prim: PrimitiveMesh, xf: Transform3D, m: String) -> void:
 	var arr := prim.get_mesh_arrays()
 	var tmp := ArrayMesh.new()
 	tmp.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	if _yoff != 0.0:
+		xf.origin.y += _yoff
 	_st(m).append_from(tmp, 0, xf)
 
 ## Hộp từ góc min đến góc max (trục thẳng), có va chạm nếu `solid`
@@ -316,6 +325,7 @@ func _collide_box(xf: Transform3D, size: Vector3) -> void:
 	sh.size = size
 	cs.shape = sh
 	cs.transform = xf
+	cs.position.y += _yoff
 	target.add_child(cs)
 
 func _commit() -> void:
@@ -328,7 +338,7 @@ func _commit() -> void:
 		mi.mesh = st.commit()
 		mi.material_override = mat(parts[1])
 		# lớp 2 = ngoài trời (trăng chỉ chiếu lớp 2 → không lọt sáng xanh vào trong nhà)
-		mi.layers = 2 if parts[0] in ["exterior", "garden"] else 1
+		mi.layers = 2 if (parts[0] == "exterior" or parts[0].begins_with("garden")) else 1
 		add_child(mi)
 	_tools.clear()
 
@@ -523,11 +533,14 @@ func _roof(r: Dictionary) -> void:
 		# mái dốc: lớp ván trong + lớp ngói ngoài (nhô ra mái hiên)
 		var mid := Vector3((rc[0] + rc[2]) * 0.5, y + knee + (ridge_h - knee) * 0.5, zc + side * half * 0.5)
 		var basis := Basis(Vector3.RIGHT, side * ang)
+		_group = "attic"
 		box_xf(Transform3D(basis, mid), Vector3(width - 1.4, 0.08, slope_len), "planks_wall", true)
+		_group = "exterior"
 		var outer := mid + basis.y * 0.2 + Vector3(0, 0, side * 0.35)
 		box_xf(Transform3D(basis, outer), Vector3(width, 0.25, slope_len + 1.4), "roof", false)
 		# xà gỗ lộ ra trong gác
 		var x: float = rc[0] + 1.5
+		_group = "attic"
 		while x < rc[2] - 0.5:
 			box_xf(Transform3D(basis, mid - basis.y * 0.12 + Vector3(x - mid.x, 0, 0)), Vector3(0.16, 0.18, slope_len), "wood", false)
 			x += 2.4
@@ -579,6 +592,52 @@ func _exterior() -> void:
 		_collide_box(Transform3D(Basis(), Vector3(cx, 1.8, 3.0)), Vector3(0.34, 3.6, 0.34))
 	box(Vector3(-3.0, 0, 0.3), Vector3(3.0, 0.04, 3.3), "marble", false)
 
+## Bậc thềm đá rộng dẫn từ vườn lên hiên, hai bên có bệ đá + chậu hoa
+func _front_steps() -> void:
+	var n := 4
+	var rise := -GY / n
+	var tread := 0.42
+	var z0 := 3.4
+	for i in n:
+		var top := -rise * i
+		var z := z0 + tread * i
+		box(Vector3(-2.6 - i * 0.12, GY, z), Vector3(2.6 + i * 0.12, top, z + tread), "stone_trim", false)
+	# dốc va chạm vô hình cho đi mượt
+	var a := Vector3(0, 0.0, z0)
+	var b := Vector3(0, GY, z0 + tread * n)
+	var d := (b - a)
+	var zr := d.normalized()
+	var xr := Vector3.RIGHT
+	var yr := zr.cross(xr)
+	if yr.y < 0.0:
+		xr = -xr
+		yr = zr.cross(xr)
+	_collide_box(Transform3D(Basis(xr, yr, zr), (a + b) * 0.5 - yr * 0.05), Vector3(5.2, 0.1, d.length()))
+	# nền hiên cao: thành đá bao quanh từ mặt vườn lên
+	box(Vector3(-3.3, GY, 0.25), Vector3(3.3, 0.0, 3.4), "stone_trim")
+	box(Vector3(-3.4, -0.06, 0.25), Vector3(3.4, 0.0, 3.45), "stone_trim", false)
+	# bệ đá hai bên bậc + chậu đá
+	for sx: float in [-1.0, 1.0]:
+		box(Vector3(sx * 2.75 - 0.32, GY, 3.4), Vector3(sx * 2.75 + 0.32, 0.55, 5.2), "stone_trim")
+		var urn := CylinderMesh.new()
+		urn.top_radius = 0.28
+		urn.bottom_radius = 0.16
+		urn.height = 0.45
+		urn.radial_segments = 14
+		add_mesh(urn, Transform3D(Basis(), Vector3(sx * 2.75, 0.78, 4.8)), "stone_trim")
+		var plant := SphereMesh.new()
+		plant.radius = 0.32
+		plant.height = 0.5
+		add_mesh(plant, Transform3D(Basis(), Vector3(sx * 2.75, 1.1, 4.8)), "hedge")
+	# chân tường nhà kéo xuống mặt vườn (không hở móng)
+	box(Vector3(-14.4, GY, -18.45), Vector3(14.4, 0.0, 0.45), "stone_trim", false)
+	# khung cửa chính: hai cột áp tường, mi cửa, ô kính bán nguyệt phía trên
+	for sx: float in [-1.0, 1.0]:
+		box(Vector3(sx * 1.22 - 0.14, 0, 0.3), Vector3(sx * 1.22 + 0.14, 3.45, 0.46), "stone_trim", false)
+		box(Vector3(sx * 1.22 - 0.2, 0, 0.3), Vector3(sx * 1.22 + 0.2, 0.3, 0.52), "stone_trim", false)
+	box(Vector3(-1.55, 3.45, 0.3), Vector3(1.55, 3.7, 0.56), "stone_trim", false)
+	box(Vector3(-1.7, 3.7, 0.3), Vector3(1.7, 3.8, 0.62), "stone_trim", false)
+
 func _water_disc(c: Vector3, r: float) -> void:
 	var mi := MeshInstance3D.new()
 	var cy := CylinderMesh.new()
@@ -590,7 +649,7 @@ func _water_disc(c: Vector3, r: float) -> void:
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://scripts/world/manor/water.gdshader")
 	mi.material_override = sm
-	mi.position = c
+	mi.position = c + Vector3(0, GY, 0)
 	mi.layers = 2
 	add_child(mi)
 
@@ -611,7 +670,7 @@ func _garden() -> void:
 	# nền cỏ + đường sỏi
 	box(Vector3(-16, -0.3, 0), Vector3(16, 0, 24), "grass")
 	box(Vector3(-16, -0.3, 24), Vector3(16, 0, 31), "cobble")
-	box(Vector3(-1.4, 0, 3.3), Vector3(1.4, 0.015, 9.0), "gravel", false)
+	box(Vector3(-1.4, 0, 5.6), Vector3(1.4, 0.015, 9.0), "gravel", false)
 	box(Vector3(-1.4, 0, 15.0), Vector3(1.4, 0.015, 24.0), "gravel", false)
 	var disc := CylinderMesh.new()
 	disc.top_radius = 4.2
@@ -749,7 +808,7 @@ func _door_decor(d: Array) -> void:
 		var rc: Array = r["rect"]
 		if (absf(rc[0] - x) < 0.05 or absf(rc[2] - x) < 0.05) and z > rc[1] and z < rc[3]:
 			on_x_line = true
-	if kind == "open":
+	if kind == "open_decor":
 		# cánh cửa mở vuông góc, bản lề ở mép khung cửa
 		var t := 0.05
 		if on_x_line:

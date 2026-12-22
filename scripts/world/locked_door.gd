@@ -11,6 +11,8 @@ extends Interactable
 ## Cửa phá khoá: điền tên dụng cụ (vd "hairpin") thì phải chơi mini-game phá khoá
 @export var lockpick_tool := ""
 @export var lockpick_pins := 3
+## Cửa thường không khoá: bấm là mở luôn (không cảnh cắt), bấm lần nữa thì đóng
+@export var plain := false
 @export_multiline var no_tool_text := ""
 
 @onready var panel: CSGBox3D = $Panel
@@ -23,6 +25,9 @@ func _ready() -> void:
 	super._ready()
 
 func interact(_player: Node) -> void:
+	if plain:
+		_toggle_plain()
+		return
 	if is_open:
 		return
 	if lockpick_tool != "":
@@ -70,6 +75,26 @@ func open_door() -> void:
 		GameState.set_flag(open_flag, true)
 
 var _swing_angle := 100.0
+var _plain_open := false
+
+func _toggle_plain() -> void:
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	if not _plain_open:
+		var nrm := global_transform.basis.z
+		var center := global_position + global_transform.basis.x * (panel.size.x * 0.5)
+		var side := 1.0
+		if pl:
+			side = signf(nrm.dot(pl.global_position - center))
+			if side == 0.0:
+				side = 1.0
+		_swing_angle = absf(open_angle) * side
+	var target := rotation_degrees.y + (_swing_angle if not _plain_open else -_swing_angle)
+	_plain_open = not _plain_open
+	prompt = "Đóng cửa" if _plain_open else "Mở cửa"
+	panel.use_collision = not _plain_open
+	GameState.sfx("door_open" if _plain_open else "door_close", -8.0)
+	var tw := create_tween()
+	tw.tween_property(self, "rotation_degrees:y", target, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 func _swing() -> void:
 	var tw := create_tween()

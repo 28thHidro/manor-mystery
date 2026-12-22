@@ -22,7 +22,7 @@ func _process(delta: float) -> void:
 		if visible:
 			visible = false
 		return
-	visible = true
+	visible = false   # tắt chỉ đường
 	var world: Vector3 = target.focus_position() if target.has_method("focus_position") else target.global_position
 	world += Vector3.UP * 0.6
 	var player := get_tree().get_first_node_in_group("player") as Node3D

@@ -66,7 +66,7 @@ func _process(_d: float) -> bool:
 			check(gs().has_item("envelope"), "Leon carries the envelope")
 			check(not martha.visible, "Martha hidden at start")
 			check(room.get_node("Architecture").built, "manor built")
-			goto(Vector3(2.4, 0.05, 26.0))
+			goto(Vector3(2.4, -0.55, 26.0))
 		14:
 			check(hud.action_btn.visible and hud.action_btn.text == "Mở hộp thư", "button near mailbox")
 			check(gs().current_room == "road", "room tracking: road")

@@ -23,8 +23,15 @@ func _ready() -> void:
 	builder = get_parent().get_node("Architecture")
 	var before := get_child_count()
 	_outside()
-	# đồ ngoài trời thuộc lớp 2 để được ánh trăng chiếu
+	# đồ ngoài trời thuộc lớp 2 để được ánh trăng chiếu; hạ xuống mặt vườn (thấp hơn nền nhà)
 	for i in range(before, get_child_count()):
+		var c := get_child(i)
+		_set_layers(c, 3)
+		if c is Node3D and not (c.name in ["FrontDoorLeaves", "FrontDoor"]) and (c as Node3D).position.z > 1.5:
+			(c as Node3D).position.y += builder.GY
+	var before_plants := get_child_count()
+	_garden_plants()
+	for i in range(before_plants, get_child_count()):
 		_set_layers(get_child(i), 3)
 	_foyer()
 	_drawing()
@@ -43,7 +50,29 @@ func _ready() -> void:
 	_guest_and_stair()
 	_attic()
 	_cellar()
+	_house_doors()
 	builder._commit()    # gộp đồ nội thất tự dựng thành mesh theo từng phòng
+
+## Mọi cửa thường trong nhà: đóng sẵn, bấm "Mở cửa" mới mở, bấm lần nữa thì đóng
+func _house_doors() -> void:
+	var i := 0
+	for d in L.DOORS:
+		if d[5] != "open":
+			continue
+		var y: float = L.floor_y(d[0])
+		var x: float = d[1]
+		var z: float = d[2]
+		var w: float = d[3] - 0.04
+		var on_x_line := false
+		for r in L.ROOMS:
+			if r.get("outdoor", false) or r["floor"] != d[0]:
+				continue
+			var rc: Array = r["rect"]
+			if (absf(rc[0] - x) < 0.05 or absf(rc[2] - x) < 0.05) and z > rc[1] and z < rc[3]:
+				on_x_line = true
+		var hinge := Vector3(x, y, z - w * 0.5) if on_x_line else Vector3(x - w * 0.5, y, z)
+		var dr := locked_door("HouseDoor%d" % i, hinge, not on_x_line, w, d[4] - 0.03, {"plain": true, "door_title": "Cánh cửa", "show_marker": false, "prompt": "Mở cửa"})
+		i += 1
 
 func _set_layers(nd: Node, l: int) -> void:
 	if nd is VisualInstance3D:
@@ -427,6 +456,63 @@ func _iron_gate() -> void:
 		l.rotation = Vector3(PI * 0.5 * (i % 2), 0, 0.3)
 		lock.add_child(l)
 	cbox(Vector3(0.05, -0.12, 0.02), Vector3(0.1, 0.12, 0.05), Color(0.3, 0.17, 0.08), lock)
+
+# ---------- cây cối ngoài vườn (gộp vào mesh vườn cho nhẹ) ----------
+func _garden_plants() -> void:
+	builder._group = "garden_plants"
+	var gy: float = builder.GY
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var sph := func(c: Vector3, r: Vector3, mat_name: String) -> void:
+		var sm := SphereMesh.new()
+		sm.radius = 0.5
+		sm.height = 1.0
+		sm.radial_segments = 10
+		sm.rings = 6
+		builder.add_mesh(sm, Transform3D(Basis().scaled(r * 2.0), c), mat_name)
+	# hàng cây bách (cypress) cao dọc hàng rào hai bên
+	for side in [-1.0, 1.0]:
+		var z := 3.0
+		while z < 23.0:
+			var x: float = side * (14.4 + rng.randf_range(-0.2, 0.2))
+			var h := rng.randf_range(3.6, 5.2)
+			lmesh(Vector3(x, gy, z), 0, Vector3(0, 0.4, 0), cyl(0.1, 0.8, 6), "walnut")
+			for k in 4:
+				var f := 1.0 - k * 0.18
+				sph.call(Vector3(x, gy + 0.8 + h * (0.18 + k * 0.2), z), Vector3(0.55 * f, h * 0.24, 0.55 * f), "pine")
+			z += rng.randf_range(2.2, 2.8)
+	# bồn hoa có viền đá: hoa hồng trắng / đỏ thẫm + lá
+	var beds := [[Vector3(-5.5, 0, 7.0), Vector3(3.0, 0, 1.4)], [Vector3(5.5, 0, 7.0), Vector3(3.0, 0, 1.4)],
+		[Vector3(-5.5, 0, 17.5), Vector3(3.0, 0, 1.4)], [Vector3(5.5, 0, 17.5), Vector3(3.0, 0, 1.4)],
+		[Vector3(-8.5, 0, 1.6), Vector3(4.0, 0, 1.0)], [Vector3(8.5, 0, 1.6), Vector3(4.0, 0, 1.0)]]
+	for b in beds:
+		var c: Vector3 = b[0] + Vector3(0, gy, 0)
+		var sz: Vector3 = b[1]
+		builder.box(c + Vector3(-sz.x * 0.5 - 0.1, 0, -sz.z * 0.5 - 0.1), c + Vector3(sz.x * 0.5 + 0.1, 0.22, sz.z * 0.5 + 0.1), "stone_trim", true)
+		builder.box(c + Vector3(-sz.x * 0.5, 0.18, -sz.z * 0.5), c + Vector3(sz.x * 0.5, 0.24, sz.z * 0.5), "cellar", false)
+		for k in int(sz.x * sz.z * 6):
+			var p := c + Vector3(rng.randf_range(-sz.x * 0.45, sz.x * 0.45), 0.24, rng.randf_range(-sz.z * 0.42, sz.z * 0.42))
+			var bh := rng.randf_range(0.25, 0.5)
+			sph.call(p + Vector3(0, bh * 0.5, 0), Vector3(0.22, bh * 0.5, 0.22), "hedge")
+			if rng.randf() < 0.55:
+				var rose := "porcelain" if rng.randf() < 0.6 else "curtain_red"
+				sph.call(p + Vector3(rng.randf_range(-0.08, 0.08), bh + 0.02, rng.randf_range(-0.08, 0.08)), Vector3(0.06, 0.05, 0.06), rose)
+	# bụi cây tròn quanh tượng + sát hiên
+	for p in [Vector3(-6.3, 0, 11.0), Vector3(-6.3, 0, 13.0), Vector3(6.3, 0, 11.0), Vector3(6.3, 0, 13.0), Vector3(-3.9, 0, 1.0), Vector3(3.9, 0, 1.0)]:
+		sph.call(p + Vector3(0, gy + 0.45, 0), Vector3(0.6, 0.5, 0.6), "hedge")
+	# thêm vài cây khô cao, cây thông lớn sau vườn
+	for t in [[Vector3(-12.0, gy, 14.0), 7.0, 21], [Vector3(12.2, gy, 9.5), 6.5, 23], [Vector3(-3.5, gy, 22.0), 5.0, 27]]:
+		dead_tree(t[0], t[1], t[2])
+	for t in [Vector3(11.5, gy, 21.5), Vector3(-11.8, gy, 7.5)]:
+		lmesh(t, 0, Vector3(0, 0.6, 0), cyl(0.18, 1.2, 8), "walnut")
+		for k in 5:
+			var f := 1.0 - k * 0.17
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.0
+			cone.bottom_radius = 1.8 * f
+			cone.height = 2.2
+			cone.radial_segments = 10
+			builder.add_mesh(cone, Transform3D(Basis(Vector3.UP, k * 0.6), t + Vector3(0, 1.6 + k * 1.05, 0)), "pine")
 
 func zone(pos: Vector3, size: Vector3, lines: Array, flag := "", required := "") -> void:
 	var a := Area3D.new()
