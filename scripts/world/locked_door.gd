@@ -8,6 +8,10 @@ extends Interactable
 @export_multiline var locked_text := "Cửa khoá chặt."
 @export_multiline var unlock_text := ""
 @export var open_flag := ""                    # cờ bật lên khi cửa mở
+## Cửa phá khoá: điền tên dụng cụ (vd "hairpin") thì phải chơi mini-game phá khoá
+@export var lockpick_tool := ""
+@export var lockpick_pins := 3
+@export_multiline var no_tool_text := ""
 
 @onready var panel: CSGBox3D = $Panel
 
@@ -21,8 +25,25 @@ func _ready() -> void:
 func interact(_player: Node) -> void:
 	if is_open:
 		return
+	if lockpick_tool != "":
+		if not GameState.has_item(lockpick_tool):
+			GameState.show_message(door_title, no_tool_text if no_tool_text != "" else locked_text)
+			return
+		GameState.start_lockpick(lockpick_pins, _on_lockpick)
+		return
 	if required_item != "" and not GameState.has_item(required_item):
 		GameState.show_message(door_title, locked_text)
+		return
+	open_door()
+
+func _on_lockpick(ok: bool) -> void:
+	if ok:
+		open_door()
+	else:
+		GameState.narrate(["Leon|Không được... phải thử lại thôi."])
+
+func open_door() -> void:
+	if is_open:
 		return
 	is_open = true
 	enabled = false

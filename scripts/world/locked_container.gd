@@ -31,7 +31,7 @@ func interact(_player: Node) -> void:
 
 func _on_lockpick_done(success: bool) -> void:
 	if not success:
-		GameState.narrate(["Lâm|Không được... phải thử lại thôi."])
+		GameState.narrate(["Leon|Không được... phải thử lại thôi."])
 		return
 	is_open = true
 	enabled = false

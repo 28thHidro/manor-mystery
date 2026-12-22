@@ -15,9 +15,14 @@ signal narration_requested(lines: Array)          # [[người nói, câu], ...]
 signal objective_changed(text: String, target: Node3D)
 signal lockpick_requested(pins: int, on_done: Callable)
 signal character_card_requested(card: Dictionary, on_done: Callable)
+signal story_pages_requested(pages: Array, on_done: Callable)
+signal room_entered(room: Dictionary)
 signal dialogue_requested(tree: Dictionary, on_done: Callable, on_line: Callable)
 
 var items: Array[Dictionary] = []
+## Phòng đã đến (để bản đồ hiện tên phòng): id → true
+var visited_rooms := {}
+var current_room := ""
 var flags := {}
 var objective_text := ""
 ## Cảnh truy đuổi: bật thì nhân vật chạy, tắt thì chỉ đi bộ (khám phá, phá án)
@@ -36,6 +41,7 @@ var ui_blocking := false:               # đang đọc thoại / mở túi đồ
 func _ready() -> void:
 	_add_key_action("interact", KEY_E)
 	_add_key_action("inventory", KEY_I)
+	_add_key_action("map", KEY_M)
 
 func _add_key_action(action: String, key: Key) -> void:
 	if not InputMap.has_action(action):
@@ -106,3 +112,19 @@ func show_character_card(card: Dictionary, on_done: Callable = Callable()) -> vo
 ## on_line(node) được gọi mỗi khi một câu hiện ra — dùng để NPC diễn animation.
 func start_dialogue(tree: Dictionary, on_done: Callable = Callable(), on_line: Callable = Callable()) -> void:
 	dialogue_requested.emit(tree, on_done, on_line)
+
+## Trang truyện toàn màn hình (mở đầu / kết chương)
+func show_story_pages(pages: Array, on_done: Callable = Callable()) -> void:
+	story_pages_requested.emit(pages, on_done)
+
+## Gọi mỗi khung hình từ Director: báo khi nhân vật bước sang phòng khác
+func update_room(pos: Vector3) -> void:
+	var r := ManorLayout.room_at(pos)
+	var id: String = r.get("id", "")
+	if id == "" or id == current_room:
+		return
+	current_room = id
+	var first := not visited_rooms.has(id)
+	visited_rooms[id] = true
+	if first:
+		room_entered.emit(r)

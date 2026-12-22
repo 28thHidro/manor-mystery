@@ -1,0 +1,663 @@
+@tool
+extends Node3D
+## Dựng kiến trúc biệt thự Lumière từ ManorLayout: tường (mỗi phòng một lớp giấy dán riêng),
+## sàn + trần, cửa, cửa sổ, cầu thang, lan can, mái, mặt tiền, sân vườn.
+## Hình khối gộp theo vật liệu thành vài mesh lớn → ít lệnh vẽ, chạy nhẹ trên iPhone.
+## Mở scene trong Godot là thấy ngay (script @tool).
+
+const L = preload("res://scripts/data/manor_layout.gd")
+const T := 0.12            # độ dày một lớp tường
+const TEX := "res://assets/textures/"
+
+var _mats := {}
+var _tools := {}           # "nhóm/vật liệu" → SurfaceTool (gộp theo từng phòng để mỗi phòng nhận đèn riêng)
+var _group := "misc"
+var _body: StaticBody3D
+var built := false
+
+func _ready() -> void:
+	build()
+
+func build() -> void:
+	for c in get_children():
+		c.queue_free()
+	_tools.clear()
+	_body = StaticBody3D.new()
+	_body.name = "Collision"
+	add_child(_body)
+	for r in L.ROOMS:
+		if r.get("outdoor", false):
+			continue
+		_group = r["id"]
+		_room_walls(r)
+		_room_slab(r)
+		_room_light(r)
+		if r.get("roof", false):
+			_roof(r)
+	_group = "exterior"
+	_exterior()
+	_group = "garden"
+	_garden()
+	var si := 0
+	for s in L.STAIRS:
+		_group = "stair%d" % si
+		si += 1
+		_stair(s[0], s[1], s[2])
+	for rl in L.RAILINGS:
+		_group = "rail_" + rl[0]
+		var y: float = L.floor_y(rl[0])
+		_railing(Vector3(rl[1], y, rl[2]), Vector3(rl[3], y, rl[4]))
+	for d in L.DOORS:
+		_group = "doors_" + d[0]
+		_door_decor(d)
+	for w in L.WINDOWS:
+		_group = w[2]
+		_window(w)
+	_commit()
+	built = true
+
+# ============================ Vật liệu ============================
+func mat(name: String) -> Material:
+	if _mats.has(name):
+		return _mats[name]
+	var m := StandardMaterial3D.new()
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.roughness = 0.85
+	match name:
+		"green", "red", "blue", "cream":
+			m.albedo_texture = load(TEX + "wall_%s_albedo.png" % name)
+			m.normal_enabled = true
+			m.normal_texture = load(TEX + "wall_%s_normal.png" % name)
+			m.normal_scale = 0.6
+			m.uv1_scale = Vector3(0.5, 1.0 / 4.6, 0.5)
+			m.uv1_triplanar_sharpness = 4.0
+		"plaster":
+			m.albedo_texture = load(TEX + "plaster_albedo.png")
+			m.uv1_scale = Vector3(0.4, 0.4, 0.4)
+			m.roughness = 0.95
+		"ceiling":
+			m.albedo_texture = load(TEX + "plaster_albedo.png")
+			m.albedo_color = Color(0.7, 0.66, 0.6)
+			m.uv1_scale = Vector3(0.4, 0.4, 0.4)
+		"marble":
+			m.albedo_texture = load(TEX + "floor_marble_albedo.png")
+			m.roughness_texture = load(TEX + "floor_marble_rough.png")
+			m.normal_enabled = true
+			m.normal_texture = load(TEX + "floor_marble_normal.png")
+			m.albedo_color = Color(0.78, 0.76, 0.74)
+			m.uv1_scale = Vector3(0.32, 0.32, 0.32)
+		"parquet":
+			m.albedo_texture = load(TEX + "parquet_albedo.png")
+			m.normal_enabled = true
+			m.normal_texture = load(TEX + "parquet_normal.png")
+			m.uv1_scale = Vector3(0.6, 0.6, 0.6)
+			m.roughness = 0.55
+		"kitchen":
+			m.albedo_texture = load(TEX + "kitchen_tile_albedo.png")
+			m.uv1_scale = Vector3(0.5, 0.5, 0.5)
+			m.roughness = 0.4
+		"planks", "planks_wall":
+			m.albedo_texture = load(TEX + "attic_planks_albedo.png")
+			m.normal_enabled = true
+			m.normal_texture = load(TEX + "attic_planks_normal.png")
+			m.uv1_scale = Vector3(0.45, 0.45, 0.45)
+			if name == "planks_wall":
+				m.albedo_color = Color(0.8, 0.75, 0.7)
+		"cellar":
+			m.albedo_texture = load(TEX + "cellar_stone_albedo.png")
+			m.normal_enabled = true
+			m.normal_texture = load(TEX + "cellar_stone_normal.png")
+			m.uv1_scale = Vector3(0.35, 0.35, 0.35)
+		"stone_ext":
+			m.albedo_texture = load(TEX + "stone_ext_albedo.png")
+			m.normal_enabled = true
+			m.normal_texture = load(TEX + "stone_ext_normal.png")
+			m.uv1_scale = Vector3(0.3, 0.3, 0.3)
+			m.albedo_color = Color(0.85, 0.85, 0.88)
+		"roof":
+			m.albedo_texture = load(TEX + "roof_slate_albedo.png")
+			m.normal_enabled = true
+			m.normal_texture = load(TEX + "roof_slate_normal.png")
+			m.uv1_scale = Vector3(0.35, 0.35, 0.35)
+		"grass":
+			m.albedo_texture = load(TEX + "grass_albedo.png")
+			m.uv1_scale = Vector3(0.2, 0.2, 0.2)
+			m.roughness = 1.0
+		"gravel":
+			m.albedo_texture = load(TEX + "gravel_albedo.png")
+			m.normal_enabled = true
+			m.normal_texture = load(TEX + "gravel_normal.png")
+			m.uv1_scale = Vector3(0.5, 0.5, 0.5)
+			m.roughness = 1.0
+		"hedge":
+			m.albedo_texture = load(TEX + "grass_albedo.png")
+			m.albedo_color = Color(0.55, 0.75, 0.5)
+			m.uv1_scale = Vector3(0.6, 0.6, 0.6)
+			m.roughness = 1.0
+		"wood":
+			m.albedo_texture = load(TEX + "wood_dark_albedo.png")
+			m.uv1_scale = Vector3(0.8, 0.8, 0.8)
+			m.roughness = 0.6
+		"door":
+			m.albedo_texture = load(TEX + "wood_dark_albedo.png")
+			m.albedo_color = Color(0.8, 0.65, 0.55)
+			m.uv1_scale = Vector3(0.6, 0.6, 0.6)
+		"carpet":
+			m.albedo_texture = load(TEX + "carpet_red_albedo.png")
+			m.uv1_triplanar = false
+			m.uv1_world_triplanar = false
+			m.roughness = 1.0
+		"iron":
+			m.uv1_triplanar = false
+			m.albedo_color = Color(0.06, 0.06, 0.07)
+			m.metallic = 0.6
+			m.roughness = 0.5
+		"gold":
+			m.uv1_triplanar = false
+			m.albedo_color = Color(0.75, 0.56, 0.26)
+			m.metallic = 0.8
+			m.roughness = 0.35
+		"glass":
+			m.uv1_triplanar = false
+			m.albedo_color = Color(0.25, 0.32, 0.45)
+			m.emission_enabled = true
+			m.emission = Color(0.3, 0.4, 0.6)
+			m.emission_energy_multiplier = 0.55
+			m.roughness = 0.1
+		"glass_warm":
+			m.uv1_triplanar = false
+			m.albedo_color = Color(0.4, 0.3, 0.15)
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.7, 0.35)
+			m.emission_energy_multiplier = 1.4
+		"curtain_red", "curtain_green":
+			m.uv1_triplanar = false
+			m.albedo_color = Color(0.36, 0.06, 0.07) if name == "curtain_red" else Color(0.12, 0.22, 0.16)
+			m.roughness = 1.0
+			m.rim_enabled = true
+			m.rim = 0.35
+		"water":
+			m.uv1_triplanar = false
+			m.albedo_color = Color(0.05, 0.07, 0.08)
+			m.roughness = 0.05
+			m.metallic = 0.3
+		_:
+			m.albedo_color = Color(0.5, 0.5, 0.5)
+	_mats[name] = m
+	return m
+
+# ============================ Gộp hình ============================
+func _st(name: String) -> SurfaceTool:
+	var key := _group + "/" + name
+	if not _tools.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_tools[key] = st
+	return _tools[key]
+
+## Thêm một khối (BoxMesh/PrismMesh/CylinderMesh...) vào mesh gộp của vật liệu `m`
+func add_mesh(prim: PrimitiveMesh, xf: Transform3D, m: String) -> void:
+	var arr := prim.get_mesh_arrays()
+	var tmp := ArrayMesh.new()
+	tmp.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_st(m).append_from(tmp, 0, xf)
+
+## Hộp từ góc min đến góc max (trục thẳng), có va chạm nếu `solid`
+func box(mn: Vector3, mx: Vector3, m: String, solid := true) -> void:
+	var size := (mx - mn).abs()
+	if size.x < 0.001 or size.y < 0.001 or size.z < 0.001:
+		return
+	var center := (mn + mx) * 0.5
+	var bm := BoxMesh.new()
+	bm.size = size
+	add_mesh(bm, Transform3D(Basis(), center), m)
+	if solid:
+		_collide_box(Transform3D(Basis(), center), size)
+
+func box_xf(xf: Transform3D, size: Vector3, m: String, solid := true) -> void:
+	var bm := BoxMesh.new()
+	bm.size = size
+	add_mesh(bm, xf, m)
+	if solid:
+		_collide_box(xf, size)
+
+func _collide_box(xf: Transform3D, size: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = size
+	cs.shape = sh
+	cs.transform = xf
+	_body.add_child(cs)
+
+func _commit() -> void:
+	for key in _tools:
+		var st: SurfaceTool = _tools[key]
+		st.generate_tangents()
+		var mi := MeshInstance3D.new()
+		var parts: PackedStringArray = key.split("/")
+		mi.name = "Mesh_%s_%s" % [parts[0], parts[1]]
+		mi.mesh = st.commit()
+		mi.material_override = mat(parts[1])
+		add_child(mi)
+
+# ============================ Tường ============================
+func _edges(rc: Array) -> Dictionary:
+	# mỗi cạnh: [điểm đầu (x,z), điểm cuối, pháp tuyến hướng vào trong phòng]
+	return {
+		"n": [Vector2(rc[0], rc[1]), Vector2(rc[2], rc[1]), Vector2(0, 1)],
+		"s": [Vector2(rc[0], rc[3]), Vector2(rc[2], rc[3]), Vector2(0, -1)],
+		"w": [Vector2(rc[0], rc[1]), Vector2(rc[0], rc[3]), Vector2(1, 0)],
+		"e": [Vector2(rc[2], rc[1]), Vector2(rc[2], rc[3]), Vector2(-1, 0)],
+	}
+
+func _room_walls(r: Dictionary) -> void:
+	var y0: float = L.floor_y(r["floor"])
+	var h: float = r.get("h", 4.6)
+	var wm: String = r.get("wall", "plaster")
+	var eds := _edges(r["rect"])
+	for k in eds:
+		var a: Vector2 = eds[k][0]
+		var b: Vector2 = eds[k][1]
+		var n: Vector2 = eds[k][2]
+		var along_x := absf(b.x - a.x) > 0.01
+		var lo := a.x if along_x else a.y
+		var hi := b.x if along_x else b.y
+		var line := a.y if along_x else a.x
+		# lỗ: cửa + đoạn hở
+		var holes := []   # [từ, đến, cao]
+		for d in L.DOORS:
+			if d[0] != r["floor"]:
+				continue
+			var dl: float = d[2] if along_x else d[1]
+			var dc: float = d[1] if along_x else d[2]
+			if absf(dl - line) < 0.05 and dc > lo and dc < hi:
+				holes.append([dc - d[3] * 0.5, dc + d[3] * 0.5, d[4]])
+		for o in r.get("open", []):
+			if o[0] == k:
+				holes.append([float(o[1]), float(o[2]), h + 1.0])
+		holes.sort_custom(func(p, q): return p[0] < q[0])
+		var cur := lo
+		for hl in holes:
+			_wall_piece(along_x, line, n, cur, hl[0], y0, y0 + h, wm)
+			if hl[2] < h:
+				_wall_piece(along_x, line, n, hl[0], hl[1], y0 + hl[2], y0 + h, wm)   # lanh tô
+				_door_frame(along_x, line, n, hl[0], hl[1], y0, hl[2])
+			cur = hl[1]
+		_wall_piece(along_x, line, n, cur, hi, y0, y0 + h, wm)
+		# phào trần + chân tường bằng gỗ (chi tiết nhỏ cho đỡ trống)
+		if wm != "cellar" and wm != "planks_wall":
+			cur = lo
+			for hl in holes:
+				_trim(along_x, line, n, cur, hl[0], y0, 0.14, 0.03)
+				cur = hl[1]
+			_trim(along_x, line, n, cur, hi, y0, 0.14, 0.03)
+			if not r.get("roof", false):
+				_trim(along_x, line, n, lo, hi, y0 + h - 0.32, 0.16, 0.06)
+
+func _wall_piece(along_x: bool, line: float, n: Vector2, a: float, b: float, y0: float, y1: float, m: String) -> void:
+	if b - a < 0.01 or y1 - y0 < 0.01:
+		return
+	var off := n * T * 0.5     # lớp tường nằm phía trong phòng
+	if along_x:
+		box(Vector3(a, y0, line + off.y - T * 0.5), Vector3(b, y1, line + off.y + T * 0.5), m)
+	else:
+		box(Vector3(line + off.x - T * 0.5, y0, a), Vector3(line + off.x + T * 0.5, y1, b), m)
+
+func _trim(along_x: bool, line: float, n: Vector2, a: float, b: float, y: float, hgt: float, depth: float) -> void:
+	if b - a < 0.05:
+		return
+	var o0 := T + 0.0
+	if along_x:
+		var z0 := line + n.y * o0
+		box(Vector3(a, y, minf(z0, z0 + n.y * depth)), Vector3(b, y + hgt, maxf(z0, z0 + n.y * depth)), "wood", false)
+	else:
+		var x0 := line + n.x * o0
+		box(Vector3(minf(x0, x0 + n.x * depth), y, a), Vector3(maxf(x0, x0 + n.x * depth), y + hgt, b), "wood", false)
+
+func _door_frame(along_x: bool, line: float, n: Vector2, a: float, b: float, y0: float, hh: float) -> void:
+	var w := 0.12
+	var d := 0.05
+	var z0 := T
+	for side in [[a - w, a], [b, b + w]]:
+		if along_x:
+			var zz := line + n.y * z0
+			box(Vector3(side[0], y0, minf(zz, zz + n.y * d)), Vector3(side[1], y0 + hh + w, maxf(zz, zz + n.y * d)), "wood", false)
+		else:
+			var xx := line + n.x * z0
+			box(Vector3(minf(xx, xx + n.x * d), y0, side[0]), Vector3(maxf(xx, xx + n.x * d), y0 + hh + w, side[1]), "wood", false)
+	if along_x:
+		var zz := line + n.y * z0
+		box(Vector3(a - w, y0 + hh, minf(zz, zz + n.y * d)), Vector3(b + w, y0 + hh + w, maxf(zz, zz + n.y * d)), "wood", false)
+	else:
+		var xx := line + n.x * z0
+		box(Vector3(minf(xx, xx + n.x * d), y0 + hh, a - w), Vector3(maxf(xx, xx + n.x * d), y0 + hh + w, b + w), "wood", false)
+
+# ============================ Sàn / trần ============================
+func _sub_rect(r: Array, hole: Array) -> Array:
+	# trả về các hình chữ nhật còn lại khi khoét `hole` khỏi `r`
+	var x0: float = r[0]; var z0: float = r[1]; var x1: float = r[2]; var z1: float = r[3]
+	var hx0: float = maxf(hole[0], x0); var hz0: float = maxf(hole[1], z0)
+	var hx1: float = minf(hole[2], x1); var hz1: float = minf(hole[3], z1)
+	if hx0 >= hx1 or hz0 >= hz1:
+		return [r]
+	var out := []
+	if hz0 > z0: out.append([x0, z0, x1, hz0])
+	if hz1 < z1: out.append([x0, hz1, x1, z1])
+	if hx0 > x0: out.append([x0, hz0, hx0, hz1])
+	if hx1 < x1: out.append([hx1, hz0, x1, hz1])
+	return out
+
+func _room_slab(r: Dictionary) -> void:
+	var y: float = L.floor_y(r["floor"])
+	var parts := [r["rect"]]
+	for hl in r.get("holes", []):
+		var nxt := []
+		for p in parts:
+			nxt.append_array(_sub_rect(p, hl))
+		parts = nxt
+	for p in parts:
+		box(Vector3(p[0], y - 0.06, p[1]), Vector3(p[2], y, p[3]), r.get("floor_mat", "parquet"))
+		if r["floor"] != "ground" or r["id"] == "kitchen":
+			box(Vector3(p[0], y - 0.32, p[1]), Vector3(p[2], y - 0.06, p[3]), "ceiling", false)
+	# thảm cho vài phòng
+	var rc: Array = r["rect"]
+	match r["id"]:
+		"gallery":
+			box(Vector3(-13.4, y, -12.2), Vector3(13.4, y + 0.012, -11.3), "carpet", false)
+		"drawing":
+			box(Vector3(-11.5, y, -5.5), Vector3(-6.5, y + 0.012, -2.0), "carpet", false)
+		"foyer":
+			box(Vector3(-0.9, y, -2.6), Vector3(0.9, y + 0.012, -0.2), "carpet", false)
+	# tầng hầm và thư viện: dầm gỗ trên trần
+	if r["id"] in ["cellar", "kitchen", "library"]:
+		var top: float = y + r.get("h", 4.6) - 0.32
+		var x: float = rc[0] + 1.0
+		while x < rc[2]:
+			box(Vector3(x - 0.12, top - 0.3, rc[1]), Vector3(x + 0.12, top, rc[3]), "wood", false)
+			x += 2.0
+
+func _room_light(r: Dictionary) -> void:
+	if not r.has("light"):
+		return
+	var rc: Array = r["rect"]
+	var y: float = L.floor_y(r["floor"])
+	var h: float = r.get("h", 4.6)
+	var l := OmniLight3D.new()
+	l.name = "Light_" + r["id"]
+	l.light_color = r["light"][0]
+	l.light_energy = r["light"][1] * 1.6
+	l.omni_range = maxf(rc[2] - rc[0], rc[3] - rc[1]) * 0.9
+	l.omni_attenuation = 1.2
+	l.light_specular = 0.2
+	var ly := y + 2.8 if r.get("roof", false) else y + minf(h, 4.6) - 0.8
+	l.position = Vector3((rc[0] + rc[2]) * 0.5, ly, (rc[1] + rc[3]) * 0.5)
+	add_child(l)
+
+# ============================ Mái + mặt tiền ============================
+func _roof(r: Dictionary) -> void:
+	var rc: Array = r["rect"]
+	var y: float = L.floor_y(r["floor"])
+	var knee := 1.2
+	var ridge_h := 4.4
+	var zc: float = (rc[1] + rc[3]) * 0.5
+	var half: float = (rc[3] - rc[1]) * 0.5
+	var ang := atan2(ridge_h - knee, half)
+	var slope_len := sqrt(half * half + (ridge_h - knee) * (ridge_h - knee))
+	var width: float = rc[2] - rc[0] + 1.4
+	for side: float in [-1.0, 1.0]:
+		# mái dốc: lớp ván trong + lớp ngói ngoài (nhô ra mái hiên)
+		var mid := Vector3((rc[0] + rc[2]) * 0.5, y + knee + (ridge_h - knee) * 0.5, zc + side * half * 0.5)
+		var basis := Basis(Vector3.RIGHT, side * ang)
+		box_xf(Transform3D(basis, mid), Vector3(width - 1.4, 0.08, slope_len), "planks_wall", true)
+		var outer := mid + basis.y * 0.2 + Vector3(0, 0, side * 0.35)
+		box_xf(Transform3D(basis, outer), Vector3(width, 0.25, slope_len + 1.4), "roof", false)
+		# xà gỗ lộ ra trong gác
+		var x: float = rc[0] + 1.5
+		while x < rc[2] - 0.5:
+			box_xf(Transform3D(basis, mid - basis.y * 0.12 + Vector3(x - mid.x, 0, 0)), Vector3(0.16, 0.18, slope_len), "wood", false)
+			x += 2.4
+	# đầu hồi (tam giác) hai bên tây, đông
+	for xx: float in [rc[0], rc[2]]:
+		var pm := PrismMesh.new()
+		pm.size = Vector3(rc[3] - rc[1], ridge_h - knee, 0.3)
+		var xf := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(xx, y + knee + (ridge_h - knee) * 0.5, zc))
+		add_mesh(pm, xf, "stone_ext")
+	# xà nóc
+	box(Vector3(rc[0], y + ridge_h - 0.25, zc - 0.12), Vector3(rc[2], y + ridge_h, zc + 0.12), "wood", false)
+
+func _exterior() -> void:
+	var x0 := -14.0; var x1 := 14.0; var z0 := -18.0; var z1 := 0.0
+	var top := 9.2 + 1.2
+	var t := 0.3
+	# mặt tiền (nam) có lỗ cửa chính
+	box(Vector3(x0 - t, 0, z1), Vector3(-1.0, top, z1 + t), "stone_ext")
+	box(Vector3(1.0, 0, z1), Vector3(x1 + t, top, z1 + t), "stone_ext")
+	box(Vector3(-1.0, 3.2, z1), Vector3(1.0, top, z1 + t), "stone_ext")
+	box(Vector3(x0 - t, 0, z0 - t), Vector3(x1 + t, top, z0), "stone_ext")
+	box(Vector3(x0 - t, 0, z0), Vector3(x0, top, z1), "stone_ext")
+	box(Vector3(x1, 0, z0), Vector3(x1 + t, top, z1), "stone_ext")
+	# gờ phân tầng + gờ mái
+	for yy: float in [4.45, 9.05]:
+		box(Vector3(x0 - 0.45, yy, z1 + 0.05), Vector3(x1 + 0.45, yy + 0.22, z1 + 0.5), "stone_ext", false)
+		box(Vector3(x0 - 0.45, yy, z0 - 0.5), Vector3(x1 + 0.45, yy + 0.22, z0 - 0.05), "stone_ext", false)
+	# chân tường đá sẫm
+	box(Vector3(x0 - 0.4, 0, z1), Vector3(x1 + 0.4, 0.6, z1 + 0.42), "cellar", false)
+	# hiên trước: mái nhỏ + 4 cột
+	box(Vector3(-3.2, 3.6, 0.3), Vector3(3.2, 3.8, 3.4), "stone_ext", false)
+	box(Vector3(-3.4, 3.8, 0.3), Vector3(3.4, 4.0, 3.6), "roof", false)
+	for cx: float in [-2.8, -1.4, 1.4, 2.8]:
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.14
+		cyl.bottom_radius = 0.17
+		cyl.height = 3.6
+		cyl.radial_segments = 12
+		add_mesh(cyl, Transform3D(Basis(), Vector3(cx, 1.8, 3.0)), "stone_ext")
+		box(Vector3(cx - 0.25, 0, 2.75), Vector3(cx + 0.25, 0.25, 3.25), "stone_ext")
+		_collide_box(Transform3D(Basis(), Vector3(cx, 1.8, 3.0)), Vector3(0.34, 3.6, 0.34))
+	box(Vector3(-3.0, 0, 0.3), Vector3(3.0, 0.04, 3.3), "marble", false)
+
+func _garden() -> void:
+	# nền cỏ + đường sỏi
+	box(Vector3(-16, -0.3, 0), Vector3(16, 0, 24), "grass")
+	box(Vector3(-16, -0.3, 24), Vector3(16, 0, 31), "gravel")
+	box(Vector3(-1.4, 0, 3.3), Vector3(1.4, 0.015, 9.0), "gravel", false)
+	box(Vector3(-1.4, 0, 15.0), Vector3(1.4, 0.015, 24.0), "gravel", false)
+	var disc := CylinderMesh.new()
+	disc.top_radius = 4.2
+	disc.bottom_radius = 4.2
+	disc.height = 0.016
+	disc.radial_segments = 32
+	add_mesh(disc, Transform3D(Basis(), Vector3(0, 0.008, 12)), "gravel")
+	# đài phun nước cạn
+	var basin := CylinderMesh.new()
+	basin.top_radius = 2.2
+	basin.bottom_radius = 2.3
+	basin.height = 0.55
+	basin.radial_segments = 24
+	add_mesh(basin, Transform3D(Basis(), Vector3(0, 0.27, 12)), "stone_ext")
+	var water := CylinderMesh.new()
+	water.top_radius = 2.0
+	water.bottom_radius = 2.0
+	water.height = 0.02
+	water.radial_segments = 24
+	add_mesh(water, Transform3D(Basis(), Vector3(0, 0.46, 12)), "water")
+	var col := CylinderMesh.new()
+	col.top_radius = 0.25
+	col.bottom_radius = 0.4
+	col.height = 1.6
+	add_mesh(col, Transform3D(Basis(), Vector3(0, 1.0, 12)), "stone_ext")
+	var bowl := CylinderMesh.new()
+	bowl.top_radius = 0.9
+	bowl.bottom_radius = 0.3
+	bowl.height = 0.3
+	add_mesh(bowl, Transform3D(Basis(), Vector3(0, 1.85, 12)), "stone_ext")
+	_collide_box(Transform3D(Basis(), Vector3(0, 0.5, 12)), Vector3(4.2, 1.0, 4.2))
+	# hàng rào cây xén hai bên đường + sát rào
+	for side: float in [-1.0, 1.0]:
+		box(Vector3(side * 1.9 - 0.35, 0, 15.5), Vector3(side * 1.9 + 0.35, 0.9, 23.0), "hedge")
+		box(Vector3(side * 1.9 - 0.35, 0, 3.6), Vector3(side * 1.9 + 0.35, 0.9, 8.0), "hedge")
+		box(Vector3(side * 15.2 - 0.4, 0, 0.5), Vector3(side * 15.2 + 0.4, 1.6, 23.4), "hedge")
+	# rào sắt + trụ đá phía nam
+	for seg in [[-16.0, -1.6], [1.6, 16.0]]:
+		box(Vector3(seg[0], 0, 23.85), Vector3(seg[1], 0.5, 24.15), "stone_ext")
+		box(Vector3(seg[0], 2.3, 23.95), Vector3(seg[1], 2.36, 24.05), "iron", false)
+		var x: float = seg[0] + 0.1
+		while x < seg[1]:
+			box(Vector3(x - 0.025, 0.5, 23.975), Vector3(x + 0.025, 2.55, 24.025), "iron", false)
+			x += 0.22
+		_collide_box(Transform3D(Basis(), Vector3((seg[0] + seg[1]) * 0.5, 1.5, 24)), Vector3(absf(seg[1] - seg[0]), 3.0, 0.3))
+	for px: float in [-1.85, 1.85, -16.0, 16.0]:
+		box(Vector3(px - 0.3, 0, 23.7), Vector3(px + 0.3, 3.1, 24.3), "stone_ext")
+		box(Vector3(px - 0.38, 3.1, 23.62), Vector3(px + 0.38, 3.3, 24.38), "stone_ext", false)
+	# ranh giới vô hình quanh khu chơi
+	_collide_box(Transform3D(Basis(), Vector3(0, 2, 31.2)), Vector3(34, 4, 0.4))
+	_collide_box(Transform3D(Basis(), Vector3(-16.3, 2, 15.5)), Vector3(0.4, 4, 31))
+	_collide_box(Transform3D(Basis(), Vector3(16.3, 2, 15.5)), Vector3(0.4, 4, 31))
+	# rừng thông đen phía sau con dốc
+	for i in 18:
+		var tx := -16.0 + i * 1.9 + fmod(i * 7.3, 1.1)
+		var tz := 30.0 + fmod(i * 3.7, 2.0)
+		var hh := 5.0 + fmod(i * 5.1, 3.0)
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = 1.1
+		cone.height = hh
+		cone.radial_segments = 8
+		add_mesh(cone, Transform3D(Basis(), Vector3(tx, hh * 0.5 + 0.8, tz)), "hedge")
+		box(Vector3(tx - 0.12, 0, tz - 0.12), Vector3(tx + 0.12, 1.0, tz + 0.12), "wood", false)
+
+# ============================ Cầu thang + lan can ============================
+func _stair(a: Vector3, b: Vector3, width: float) -> void:
+	var flat := Vector3(b.x - a.x, 0, b.z - a.z)
+	var run := flat.length()
+	var dir := flat / run
+	var rise := b.y - a.y
+	var n := int(round(absf(rise) / 0.19))
+	var side := Vector3(-dir.z, 0, dir.x)
+	var tread := run / n
+	var basis_box := Basis(side, Vector3.UP, side.cross(Vector3.UP))
+	var low := minf(a.y, b.y)
+	for i in n:
+		var top: float = a.y + rise * float(i + 1) / n if rise > 0 else a.y + rise * float(i) / n
+		var c := a + dir * (tread * (i + 0.5))
+		var hgt := top - low
+		box_xf(Transform3D(basis_box, Vector3(c.x, low + hgt * 0.5, c.z)), Vector3(width, maxf(hgt, 0.02), tread), "wood", false)
+		# mặt bậc phủ thảm đỏ (cầu thang chính)
+		if width > 2.0:
+			box_xf(Transform3D(basis_box, Vector3(c.x, top + 0.006, c.z)), Vector3(width * 0.7, 0.012, tread * 0.98), "carpet", false)
+	# dốc va chạm vô hình cho nhân vật đi mượt
+	var zr := (b - a).normalized()
+	var xr := side
+	var yr := zr.cross(xr)
+	if yr.y < 0.0:
+		xr = -xr
+		yr = zr.cross(xr)
+	var ramp_basis := Basis(xr, yr, zr)
+	var mid := (a + b) * 0.5
+	var ramp_len := sqrt(run * run + rise * rise)
+	_collide_box(Transform3D(ramp_basis, mid - yr * 0.05), Vector3(width, 0.1, ramp_len))
+	# lan can hai bên (cầu thang chính) / vách gỗ (cầu thang hẹp)
+	for s: float in [-1.0, 1.0]:
+		var off := side * s * (width * 0.5 - 0.05)
+		if width > 2.0:
+			var p0 := a + off + Vector3(0, 0.95, 0)
+			var p1 := b + off + Vector3(0, 0.95, 0)
+			box_xf(Transform3D(ramp_basis, (p0 + p1) * 0.5), Vector3(0.1, 0.08, ramp_len), "wood", false)
+			for k in range(0, n + 1, 2):
+				var t := float(k) / n
+				var p := a.lerp(b, t) + off
+				box(p + Vector3(-0.025, 0, -0.025), p + Vector3(0.025, 0.95, 0.025), "wood", false)
+			_collide_box(Transform3D(ramp_basis, (p0 + p1) * 0.5 - Vector3(0, 0.4, 0)), Vector3(0.1, 1.0, ramp_len))
+
+func _railing(a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var len := d.length()
+	if len < 0.05:
+		return
+	var dir := d / len
+	var mid := (a + b) * 0.5
+	var rail_size := Vector3(0.1, 0.07, len) if absf(dir.z) > 0.5 else Vector3(len, 0.07, 0.1)
+	box_xf(Transform3D(Basis(), mid + Vector3(0, 1.0, 0)), rail_size, "wood", false)
+	var steps := int(len / 0.16)
+	for i in steps + 1:
+		var p := a + dir * (float(i) / steps * len)
+		box(p + Vector3(-0.022, 0, -0.022), p + Vector3(0.022, 1.0, 0.022), "wood", false)
+	_collide_box(Transform3D(Basis(), mid + Vector3(0, 0.6, 0)), Vector3(maxf(absf(d.x), 0.1), 1.2, maxf(absf(d.z), 0.1)))
+
+# ============================ Cửa (phần trang trí) ============================
+func _door_decor(d: Array) -> void:
+	var y: float = L.floor_y(d[0])
+	var x: float = d[1]
+	var z: float = d[2]
+	var w: float = d[3]
+	var h: float = d[4]
+	var kind: String = d[5]
+	# cửa nằm trên đường song song trục Z (tường đông/tây) hay trục X (tường bắc/nam)?
+	var on_x_line := false
+	for r in L.ROOMS:
+		if r.get("outdoor", false) or r["floor"] != d[0]:
+			continue
+		var rc: Array = r["rect"]
+		if (absf(rc[0] - x) < 0.05 or absf(rc[2] - x) < 0.05) and z > rc[1] and z < rc[3]:
+			on_x_line = true
+	if kind == "open":
+		# cánh cửa mở hé, áp sát tường
+		var leaf := Vector3(0.06, h - 0.05, w - 0.04) if on_x_line else Vector3(w - 0.04, h - 0.05, 0.06)
+		var hinge := Vector3(x, y, z - w * 0.5) if on_x_line else Vector3(x - w * 0.5, y, z)
+		var ang := deg_to_rad(-75.0)
+		var basis := Basis(Vector3.UP, ang)
+		var local := Vector3(0, leaf.y * 0.5, leaf.z * 0.5) if on_x_line else Vector3(leaf.x * 0.5, leaf.y * 0.5, 0)
+		box_xf(Transform3D(basis, hinge + basis * local + (Vector3(0.12, 0, 0) if on_x_line else Vector3(0, 0, 0.12))), leaf, "door", false)
+	if kind == "front":
+		# bậc thềm đá trước cửa chính
+		box(Vector3(x - 1.4, y, z + 0.3), Vector3(x + 1.4, y + 0.03, z + 1.0), "stone_ext", false)
+
+# ============================ Cửa sổ ============================
+func _window(w: Array) -> void:
+	var room := {}
+	for r in L.ROOMS:
+		if r["id"] == w[2]:
+			room = r
+	if room.is_empty():
+		return
+	var y: float = L.floor_y(w[0])
+	var rc: Array = room["rect"]
+	var eds := _edges(rc)
+	var e: Array = eds[w[1]]
+	var n: Vector2 = e[2]
+	var along_x := absf(e[1].x - e[0].x) > 0.01
+	var line: float = e[0].y if along_x else e[0].x
+	var c: float = w[3]
+	var rows := [y + 1.0]
+	if room.get("h", 4.6) > 6.0:
+		rows.append(y + 5.6)    # sảnh 2 tầng: thêm hàng cửa sổ trên cao
+	var curtain := "curtain_red" if room.get("wall", "") in ["red", "cream"] else "curtain_green"
+	for sill: float in rows:
+		var ww := 1.3
+		var wh := 2.2
+		for inside: bool in [true, false]:
+			var face := line + (n.y if along_x else n.x) * (T + 0.005) if inside else line - (n.y if along_x else n.x) * 0.31
+			var sgn := (n.y if along_x else n.x) * (1.0 if inside else -1.0)
+			var glass_m := "glass" if inside else ("glass_warm" if room["id"] in ["lena_room", "music", "drawing"] else "glass")
+			_panel(along_x, face, sgn, c, sill, ww, wh, 0.02, glass_m)
+			# khung + song cửa
+			for fx: float in [-ww * 0.5, 0.0, ww * 0.5]:
+				_panel(along_x, face, sgn, c + fx, sill - 0.04, 0.07, wh + 0.08, 0.06, "wood")
+			for fy: float in [0.0, wh * 0.62, wh]:
+				_panel(along_x, face, sgn, c, sill + fy - 0.035, ww + 0.07, 0.07, 0.06, "wood")
+			_panel(along_x, face, sgn, c, sill - 0.12, ww + 0.3, 0.1, 0.16, "wood" if inside else "stone_ext")
+			if inside:
+				# rèm nhung hai bên + diềm trên
+				for cx: float in [-ww * 0.5 - 0.22, ww * 0.5 + 0.22]:
+					_panel(along_x, face, sgn, c + cx, sill - 0.5, 0.42, wh + 0.9, 0.08, curtain)
+				_panel(along_x, face, sgn, c, sill + wh + 0.1, ww + 1.0, 0.32, 0.1, curtain)
+
+## Tấm phẳng dán lên mặt tường: tâm ngang `c`, đáy `y0`, rộng w, cao h, dày d, lồi theo `sgn`
+func _panel(along_x: bool, face: float, sgn: float, c: float, y0: float, w: float, h: float, d: float, m: String) -> void:
+	var a := face
+	var b := face + sgn * d
+	if along_x:
+		box(Vector3(c - w * 0.5, y0, minf(a, b)), Vector3(c + w * 0.5, y0 + h, maxf(a, b)), m, false)
+	else:
+		box(Vector3(minf(a, b), y0, c - w * 0.5), Vector3(maxf(a, b), y0 + h, c + w * 0.5), m, false)

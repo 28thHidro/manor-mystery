@@ -8,6 +8,8 @@ const ObjectiveMarker := preload("res://scripts/ui/objective_marker.gd")
 const Lockpick := preload("res://scripts/ui/lockpick.gd")
 const CharacterCard := preload("res://scripts/ui/character_card.gd")
 const Dialogue := preload("res://scripts/ui/dialogue.gd")
+const StoryPages := preload("res://scripts/ui/story_pages.gd")
+const MapView := preload("res://scripts/ui/map_view.gd")
 
 const ACCENT := Color(1.0, 0.82, 0.55)
 const TEXT := Color(0.94, 0.9, 0.84)
@@ -53,6 +55,10 @@ var _slots: Array = []        # [[Control, item], ...]
 var lockpick: Control
 var card: Control
 var dialogue: Control
+var pages: Control
+var map_view: Control
+var map_btn: Control
+var room_label: Label
 
 func _ready() -> void:
 	_build_objective()
@@ -68,6 +74,13 @@ func _ready() -> void:
 	add_child(card)
 	dialogue = Dialogue.new()
 	add_child(dialogue)
+	_build_map_button()
+	_build_room_label()
+	map_view = MapView.new()
+	add_child(map_view)
+	map_view.closed.connect(_update_buttons)
+	pages = StoryPages.new()
+	add_child(pages)
 	GameState.focus_changed.connect(func(_t): _update_buttons())
 	GameState.message_requested.connect(_on_message)
 	GameState.item_added.connect(_on_item_added)
@@ -77,6 +90,8 @@ func _ready() -> void:
 	GameState.lockpick_requested.connect(_on_lockpick)
 	GameState.character_card_requested.connect(_on_card)
 	GameState.dialogue_requested.connect(_on_dialogue)
+	GameState.story_pages_requested.connect(_on_pages)
+	GameState.room_entered.connect(_on_room_entered)
 
 # ================= Tiện ích dựng giao diện =================
 func _panel_style(alpha := 0.9, margin := 26) -> StyleBoxFlat:
@@ -158,6 +173,45 @@ func _build_bag_button() -> void:
 	add_child(bag_btn)
 	_place(bag_btn, Vector2(1, 0), Vector2(-32 * 2 - 40, 30))
 	bag_btn.pressed.connect(_open_inventory)
+
+func _build_map_button() -> void:
+	map_btn = TouchButton.new()
+	map_btn.radius = 32.0
+	map_btn.font_size = 16
+	map_btn.text = "Bản đồ"
+	add_child(map_btn)
+	_place(map_btn, Vector2(1, 0), Vector2(-32 * 4 - 56, 30))
+	map_btn.pressed.connect(_open_map)
+
+func _build_room_label() -> void:
+	room_label = _label(30, TEXT)
+	room_label.add_theme_font_override("font", preload("res://assets/fonts/DancingScript.ttf"))
+	room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(room_label)
+	room_label.anchor_left = 0.25
+	room_label.anchor_right = 0.75
+	room_label.offset_top = 70
+	room_label.offset_bottom = 120
+	room_label.modulate.a = 0.0
+
+func _on_room_entered(r: Dictionary) -> void:
+	room_label.text = "— %s —" % r.get("name", "")
+	var tw := create_tween()
+	tw.tween_property(room_label, "modulate:a", 1.0, 0.6)
+	tw.tween_interval(2.0)
+	tw.tween_property(room_label, "modulate:a", 0.0, 1.0)
+
+func _open_map() -> void:
+	map_view.open()
+	_update_buttons()
+
+func _on_pages(p: Array, on_done: Callable) -> void:
+	pages.open(p)
+	_update_buttons()
+	await pages.finished
+	_update_buttons()
+	if on_done.is_valid():
+		on_done.call()
 
 func _build_pickup_popup() -> void:
 	pickup_panel = PanelContainer.new()
@@ -308,7 +362,7 @@ func _make_slot(it: Dictionary) -> Control:
 
 # ================= Cập nhật trạng thái =================
 func _update_buttons() -> void:
-	var blocking := msg_panel.visible or inv_panel.visible or lockpick.visible or card.visible or dialogue.visible
+	var blocking := msg_panel.visible or inv_panel.visible or lockpick.visible or card.visible or dialogue.visible or pages.visible or map_view.visible
 	GameState.ui_blocking = blocking
 	var focus_ok := false
 	var p := get_tree().get_first_node_in_group("player")
@@ -319,6 +373,7 @@ func _update_buttons() -> void:
 			action_btn.text = f.prompt
 	action_btn.visible = focus_ok and not blocking
 	bag_btn.visible = not blocking
+	map_btn.visible = not blocking
 	obj_box.visible = GameState.objective_text != "" and not blocking
 
 func _process(delta: float) -> void:
@@ -480,7 +535,7 @@ func _on_dialogue(tree: Dictionary, on_done: Callable, on_line: Callable) -> voi
 
 # ================= Chạm / phím =================
 func _input(event: InputEvent) -> void:
-	if lockpick.visible or card.visible or dialogue.visible:
+	if lockpick.visible or card.visible or dialogue.visible or pages.visible or map_view.visible:
 		return     # hai lớp phủ này tự xử lý chạm
 	var tap: bool = event is InputEventScreenTouch and event.pressed
 	var key: bool = event.is_action_pressed("interact") or event.is_action_pressed("ui_accept")
@@ -507,4 +562,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("inventory"):
 		_open_inventory()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("map"):
+		_open_map()
 		get_viewport().set_input_as_handled()

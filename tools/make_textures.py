@@ -164,4 +164,5 @@ def wood():
     img=np.array([0.24,0.13,0.07])*(0.7+0.4*streak[...,None])*(0.9+0.15*n[...,None])
     save(img,'wood_dark_albedo.png')
 
-floor(); wall(); carpet(); wood(); print('ok')
+if __name__ == "__main__":
+    floor(); wall(); carpet(); wood(); print("ok")

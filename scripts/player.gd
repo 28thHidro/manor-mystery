@@ -129,7 +129,7 @@ func _apply_tint(n: Node) -> void:
 				t.metallic = 0.0                 # model AI hay bị "kim loại" sai → da, vải xám xịt
 				t.metallic_texture = null
 				t.roughness = 0.85
-				t.specular = 0.35
+				t.metallic_specular = 0.35
 				mi.set_surface_override_material(i, t)
 	for c in n.get_children():
 		_apply_tint(c)

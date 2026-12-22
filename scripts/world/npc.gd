@@ -80,7 +80,7 @@ func _fix_materials(n: Node) -> void:
 				t.metallic = 0.0
 				t.metallic_texture = null
 				t.roughness = 0.85
-				t.specular = 0.35
+				t.metallic_specular = 0.35
 				mi.set_surface_override_material(i, t)
 	for c in n.get_children():
 		_fix_materials(c)

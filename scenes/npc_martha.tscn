@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/npc.gd" id="1_npc"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/sau/sau_model.scn" id="2_sau"]
+[ext_resource type="AnimationLibrary" path="res://assets/models/characters/sau/sau_anims.res" id="3_anims"]
+[ext_resource type="ArrayMesh" path="res://assets/models/characters/sau/sau_mesh_smooth.res" id="4_mesh"]
+
+[sub_resource type="CapsuleShape3D" id="Capsule_sau"]
+radius = 0.28
+height = 1.55
+
+[node name="Martha" type="Node3D"]
+script = ExtResource("1_npc")
+display_name = "Martha"
+anim_lib = ExtResource("3_anims")
+lib_name = "sau"
+smooth_mesh = ExtResource("4_mesh")
+tint = Color(0.95, 0.92, 0.9, 1)
+prompt = "Nói chuyện"
+interact_range = 2.0
+focus_offset = Vector3(0, 1.0, 0)
+marker_height = 0.75
+
+[node name="Model" parent="." instance=ExtResource("2_sau")]
+transform = Transform3D(155, 0, 0, 0, 155, 0, 0, 0, 155, 0, 0, 0)
+
+[node name="Body" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.775, 0)
+shape = SubResource("Capsule_sau")
