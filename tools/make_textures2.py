@@ -22,9 +22,9 @@ def paper_wall(name, base, motif_col, stripe=False, N=(512,1152)):
                 c.move_to(6,-10); c.curve_to(44,-40,60,-10,46,10); c.curve_to(40,-4,26,-8,6,-10); c.fill()
                 c.restore()
             c.restore()
-        for row in range(-1,H//120+2):
-            for col in range(-1,W//128+2):
-                motif(col*128+(64 if row%2 else 0),row*120,0.5)
+        for row in range(-1,H//56+2):
+            for col in range(-1,W//64+2):
+                motif(col*64+(32 if row%2 else 0),row*56,0.24)
     img=np.frombuffer(s.get_data(),np.uint8).reshape(H,W,4)[...,[2,1,0]].astype(float)/255
     yy=np.arange(H)[:,None]*(4.5/H); hf=4.5-yy
     img*=(0.84+0.1*tile_noise(H,W,0.01,4,hash(name)%97)[...,None])
@@ -93,7 +93,7 @@ def kitchen_tile():
 
 def plaster():
     N=256; n=tile_noise(N,N,0.02,5,101); n2=tile_noise(N,N,0.003,3,102)
-    col=np.array([0.55,0.5,0.42])*(0.9+0.06*n[...,None]+0.08*(n2[...,None]<-1.0)*-1)
+    col=np.array([0.58,0.54,0.46])*(0.95+0.03*n[...,None]+0.02*n2[...,None])
     save(col,'plaster_albedo.png')
 
 paper_wall('wall_green',(0.30,0.33,0.30),(0.47,0.46,0.36))

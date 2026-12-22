@@ -33,6 +33,7 @@ func build() -> void:
 		_room_slab(r)
 		_room_light(r)
 		if r.get("roof", false):
+			_group = "exterior"
 			_roof(r)
 	_group = "exterior"
 	_exterior()
@@ -173,10 +174,66 @@ func mat(name: String) -> Material:
 			m.emission_energy_multiplier = 1.4
 		"curtain_red", "curtain_green":
 			m.uv1_triplanar = false
-			m.albedo_color = Color(0.36, 0.06, 0.07) if name == "curtain_red" else Color(0.12, 0.22, 0.16)
+			m.albedo_color = Color(0.2, 0.035, 0.04) if name == "curtain_red" else Color(0.06, 0.12, 0.09)
 			m.roughness = 1.0
-			m.rim_enabled = true
-			m.rim = 0.35
+		"pine":
+			m.albedo_texture = load(TEX + "grass_albedo.png")
+			m.albedo_color = Color(0.32, 0.42, 0.36)
+			m.uv1_scale = Vector3(1.2, 1.2, 1.2)
+			m.roughness = 1.0
+		"walnut":
+			m.albedo_texture = load(TEX + "wood_dark_albedo.png")
+			m.albedo_color = Color(0.7, 0.55, 0.45)
+			m.uv1_scale = Vector3(1.2, 1.2, 1.2)
+			m.roughness = 0.5
+		"oak":
+			m.albedo_texture = load(TEX + "wood_dark_albedo.png")
+			m.albedo_color = Color(1.4, 1.15, 0.85)
+			m.uv1_scale = Vector3(1.2, 1.2, 1.2)
+			m.roughness = 0.7
+		"counter_top":
+			m.albedo_texture = load(TEX + "floor_marble_albedo.png")
+			m.albedo_color = Color(0.75, 0.73, 0.7)
+			m.uv1_scale = Vector3(0.8, 0.8, 0.8)
+			m.roughness = 0.3
+		"porcelain", "linen", "brass", "copper", "black", "glass_jar", "paper", "rug_blue", "rug_green", "rug_red", "leather", "cream_fabric":
+			m.uv1_triplanar = false
+			m.uv1_world_triplanar = false
+			match name:
+				"porcelain":
+					m.albedo_color = Color(0.86, 0.85, 0.8)
+					m.roughness = 0.25
+				"linen":
+					m.albedo_color = Color(0.78, 0.75, 0.68)
+					m.roughness = 1.0
+				"cream_fabric":
+					m.albedo_color = Color(0.62, 0.55, 0.42)
+					m.roughness = 1.0
+				"brass":
+					m.albedo_color = Color(0.7, 0.52, 0.25)
+					m.metallic = 0.85
+					m.roughness = 0.35
+				"copper":
+					m.albedo_color = Color(0.62, 0.32, 0.18)
+					m.metallic = 0.85
+					m.roughness = 0.4
+				"black":
+					m.albedo_color = Color(0.03, 0.03, 0.03)
+					m.roughness = 0.35
+				"glass_jar":
+					m.albedo_color = Color(0.35, 0.42, 0.32)
+					m.roughness = 0.15
+					m.metallic = 0.2
+				"paper":
+					m.albedo_color = Color(0.82, 0.77, 0.64)
+					m.roughness = 1.0
+				"leather":
+					m.albedo_color = Color(0.28, 0.13, 0.07)
+					m.roughness = 0.6
+				_:
+					m.albedo_texture = load(TEX + "carpet_red_albedo.png")
+					m.roughness = 1.0
+					m.albedo_color = {"rug_blue": Color(0.45, 0.6, 1.1), "rug_green": Color(0.55, 0.95, 0.6), "rug_red": Color(1, 1, 1)}[name]
 		"water":
 			m.uv1_triplanar = false
 			m.albedo_color = Color(0.05, 0.07, 0.08)
@@ -222,13 +279,25 @@ func box_xf(xf: Transform3D, size: Vector3, m: String, solid := true) -> void:
 	if solid:
 		_collide_box(xf, size)
 
+var _furn_body: StaticBody3D
+
 func _collide_box(xf: Transform3D, size: Vector3) -> void:
+	var target := _body
+	if _group.begins_with("furn_"):
+		# đồ nội thất: lớp va chạm 2 (nhân vật va vào, camera thì đi xuyên qua)
+		if _furn_body == null or not is_instance_valid(_furn_body):
+			_furn_body = StaticBody3D.new()
+			_furn_body.name = "FurnitureCollision"
+			_furn_body.collision_layer = 2
+			_furn_body.collision_mask = 0
+			add_child(_furn_body)
+		target = _furn_body
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
 	sh.size = size
 	cs.shape = sh
 	cs.transform = xf
-	_body.add_child(cs)
+	target.add_child(cs)
 
 func _commit() -> void:
 	for key in _tools:
@@ -239,7 +308,10 @@ func _commit() -> void:
 		mi.name = "Mesh_%s_%s" % [parts[0], parts[1]]
 		mi.mesh = st.commit()
 		mi.material_override = mat(parts[1])
+		# lớp 2 = ngoài trời (trăng chỉ chiếu lớp 2 → không lọt sáng xanh vào trong nhà)
+		mi.layers = 2 if parts[0] in ["exterior", "garden"] else 1
 		add_child(mi)
+	_tools.clear()
 
 # ============================ Tường ============================
 func _edges(rc: Array) -> Dictionary:
@@ -519,12 +591,14 @@ func _garden() -> void:
 		var tx := -16.0 + i * 1.9 + fmod(i * 7.3, 1.1)
 		var tz := 30.0 + fmod(i * 3.7, 2.0)
 		var hh := 5.0 + fmod(i * 5.1, 3.0)
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = 1.1
-		cone.height = hh
-		cone.radial_segments = 8
-		add_mesh(cone, Transform3D(Basis(), Vector3(tx, hh * 0.5 + 0.8, tz)), "hedge")
+		for tier in 4:
+			var cone := CylinderMesh.new()
+			var f := 1.0 - tier * 0.22
+			cone.top_radius = 0.0
+			cone.bottom_radius = 1.5 * f
+			cone.height = hh * 0.42
+			cone.radial_segments = 9
+			add_mesh(cone, Transform3D(Basis(Vector3.UP, tier * 0.7), Vector3(tx, 1.0 + tier * hh * 0.2 + hh * 0.21, tz)), "pine")
 		box(Vector3(tx - 0.12, 0, tz - 0.12), Vector3(tx + 0.12, 1.0, tz + 0.12), "wood", false)
 
 # ============================ Cầu thang + lan can ============================
@@ -602,13 +676,14 @@ func _door_decor(d: Array) -> void:
 		if (absf(rc[0] - x) < 0.05 or absf(rc[2] - x) < 0.05) and z > rc[1] and z < rc[3]:
 			on_x_line = true
 	if kind == "open":
-		# cánh cửa mở hé, áp sát tường
-		var leaf := Vector3(0.06, h - 0.05, w - 0.04) if on_x_line else Vector3(w - 0.04, h - 0.05, 0.06)
-		var hinge := Vector3(x, y, z - w * 0.5) if on_x_line else Vector3(x - w * 0.5, y, z)
-		var ang := deg_to_rad(-75.0)
-		var basis := Basis(Vector3.UP, ang)
-		var local := Vector3(0, leaf.y * 0.5, leaf.z * 0.5) if on_x_line else Vector3(leaf.x * 0.5, leaf.y * 0.5, 0)
-		box_xf(Transform3D(basis, hinge + basis * local + (Vector3(0.12, 0, 0) if on_x_line else Vector3(0, 0, 0.12))), leaf, "door", false)
+		# cánh cửa mở vuông góc, bản lề ở mép khung cửa
+		var t := 0.05
+		if on_x_line:
+			var hz := z - w * 0.5 + t * 0.5 + 0.02
+			box(Vector3(x + 0.13, y + 0.02, hz - t * 0.5), Vector3(x + 0.13 + w - 0.06, y + h - 0.04, hz + t * 0.5), "door", false)
+		else:
+			var hx := x - w * 0.5 + t * 0.5 + 0.02
+			box(Vector3(hx - t * 0.5, y + 0.02, z + 0.13), Vector3(hx + t * 0.5, y + h - 0.04, z + 0.13 + w - 0.06), "door", false)
 	if kind == "front":
 		# bậc thềm đá trước cửa chính
 		box(Vector3(x - 1.4, y, z + 0.3), Vector3(x + 1.4, y + 0.03, z + 1.0), "stone_ext", false)
@@ -633,10 +708,12 @@ func _window(w: Array) -> void:
 	if room.get("h", 4.6) > 6.0:
 		rows.append(y + 5.6)    # sảnh 2 tầng: thêm hàng cửa sổ trên cao
 	var curtain := "curtain_red" if room.get("wall", "") in ["red", "cream"] else "curtain_green"
+	var room_group := _group
 	for sill: float in rows:
 		var ww := 1.3
 		var wh := 2.2
 		for inside: bool in [true, false]:
+			_group = room_group
 			var face := line + (n.y if along_x else n.x) * (T + 0.005) if inside else line - (n.y if along_x else n.x) * 0.31
 			var sgn := (n.y if along_x else n.x) * (1.0 if inside else -1.0)
 			var glass_m := "glass" if inside else ("glass_warm" if room["id"] in ["lena_room", "music", "drawing"] else "glass")
@@ -648,10 +725,13 @@ func _window(w: Array) -> void:
 				_panel(along_x, face, sgn, c, sill + fy - 0.035, ww + 0.07, 0.07, 0.06, "wood")
 			_panel(along_x, face, sgn, c, sill - 0.12, ww + 0.3, 0.1, 0.16, "wood" if inside else "stone_ext")
 			if inside:
-				# rèm nhung hai bên + diềm trên
-				for cx: float in [-ww * 0.5 - 0.22, ww * 0.5 + 0.22]:
-					_panel(along_x, face, sgn, c + cx, sill - 0.5, 0.42, wh + 0.9, 0.08, curtain)
-				_panel(along_x, face, sgn, c, sill + wh + 0.1, ww + 1.0, 0.32, 0.1, curtain)
+				# rèm nhung buông hai bên + thanh treo rèm bằng đồng
+				var bottom := maxf(sill - 0.9, y + 0.05)
+				for cx: float in [-ww * 0.5 - 0.2, ww * 0.5 + 0.2]:
+					_panel(along_x, face + sgn * 0.03, sgn, c + cx, bottom, 0.38, sill + wh + 0.3 - bottom, 0.05, curtain)
+				_panel(along_x, face + sgn * 0.02, sgn, c, sill + wh + 0.34, ww + 1.1, 0.04, 0.04, "gold")
+			else:
+				_group = "exterior"
 
 ## Tấm phẳng dán lên mặt tường: tâm ngang `c`, đáy `y0`, rộng w, cao h, dày d, lồi theo `sgn`
 func _panel(along_x: bool, face: float, sgn: float, c: float, y0: float, w: float, h: float, d: float, m: String) -> void:

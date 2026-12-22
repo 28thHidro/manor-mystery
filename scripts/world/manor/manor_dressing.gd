@@ -21,7 +21,11 @@ var _scenes := {}
 
 func _ready() -> void:
 	builder = get_parent().get_node("Architecture")
+	var before := get_child_count()
 	_outside()
+	# đồ ngoài trời thuộc lớp 2 để được ánh trăng chiếu
+	for i in range(before, get_child_count()):
+		_set_layers(get_child(i), 3)
 	_foyer()
 	_drawing()
 	_library()
@@ -35,12 +39,127 @@ func _ready() -> void:
 	_guest_and_stair()
 	_attic()
 	_cellar()
+	builder._commit()    # gộp đồ nội thất tự dựng thành mesh theo từng phòng
+
+func _set_layers(nd: Node, l: int) -> void:
+	if nd is VisualInstance3D:
+		(nd as VisualInstance3D).layers = l
+	for c in nd.get_children():
+		_set_layers(c, l)
+
+# ---------- nội thất tự dựng, gộp vào mesh của phòng ----------
+func room(id: String) -> void:
+	builder._group = "furn_" + id
+
+## hộp trong hệ toạ độ riêng của món đồ: gốc `o`, xoay `yaw` độ, tâm cục bộ `c`
+func lbox(o: Vector3, yaw: float, c: Vector3, size: Vector3, mat_name: String, solid := false) -> void:
+	var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), o) * Transform3D(Basis(), c)
+	builder.box_xf(xf, size, mat_name, solid)
+
+func lmesh(o: Vector3, yaw: float, c: Vector3, prim: PrimitiveMesh, mat_name: String) -> void:
+	builder.add_mesh(prim, Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), o) * Transform3D(Basis(), c), mat_name)
+
+func cyl(r: float, h: float, seg := 10) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = r
+	c.bottom_radius = r
+	c.height = h
+	c.radial_segments = seg
+	c.rings = 1
+	return c
+
+func rug(c: Vector3, sx: float, sz: float, mat_name := "rug_red") -> void:
+	builder.box(c + Vector3(-sx * 0.5, 0.0, -sz * 0.5), c + Vector3(sx * 0.5, 0.014, sz * 0.5), mat_name, false)
+	builder.box(c + Vector3(-sx * 0.5 - 0.05, 0.0, -sz * 0.5 - 0.05), c + Vector3(sx * 0.5 + 0.05, 0.01, sz * 0.5 + 0.05), "linen", false)
+
+## Tủ bếp + mặt đá: chạy dọc trục X cục bộ, lưng áp tường (−Z cục bộ)
+func counter(o: Vector3, yaw: float, length: float, sink_at := -1.0) -> void:
+	lbox(o, yaw, Vector3(length * 0.5, 0.44, 0.3), Vector3(length, 0.88, 0.6), "oak", true)
+	lbox(o, yaw, Vector3(length * 0.5, 0.9, 0.31), Vector3(length + 0.04, 0.04, 0.64), "counter_top")
+	lbox(o, yaw, Vector3(length * 0.5, 0.05, 0.58), Vector3(length, 0.1, 0.06), "walnut")
+	var k := 0.3
+	while k < length:
+		lbox(o, yaw, Vector3(k, 0.48, 0.605), Vector3(0.54, 0.72, 0.02), "walnut")
+		lbox(o, yaw, Vector3(k + 0.18, 0.7, 0.625), Vector3(0.03, 0.12, 0.025), "brass")
+		k += 0.6
+	if sink_at >= 0.0:
+		lbox(o, yaw, Vector3(sink_at, 0.86, 0.32), Vector3(0.7, 0.12, 0.46), "porcelain")
+		lbox(o, yaw, Vector3(sink_at, 0.9, 0.32), Vector3(0.6, 0.02, 0.36), "black")
+		lbox(o, yaw, Vector3(sink_at, 1.08, 0.08), Vector3(0.04, 0.34, 0.04), "brass")
+		lbox(o, yaw, Vector3(sink_at, 1.24, 0.17), Vector3(0.04, 0.04, 0.2), "brass")
+
+## Kệ treo tường có lọ, đĩa
+func wall_shelf(o: Vector3, yaw: float, length: float, seed_ := 1) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	lbox(o, yaw, Vector3(length * 0.5, 0.0, 0.14), Vector3(length, 0.04, 0.26), "oak")
+	for bx in [0.1, length - 0.1]:
+		lbox(o, yaw, Vector3(bx, -0.12, 0.06), Vector3(0.04, 0.22, 0.1), "oak")
+	var x := 0.12
+	while x < length - 0.1:
+		var kind := rng.randi() % 3
+		if kind == 0:
+			var hh := rng.randf_range(0.14, 0.26)
+			lmesh(o, yaw, Vector3(x, 0.02 + hh * 0.5, 0.14), cyl(rng.randf_range(0.04, 0.06), hh), "glass_jar")
+			x += 0.14
+		elif kind == 1:
+			lbox(o, yaw, Vector3(x, 0.15, 0.06), Vector3(0.02, 0.26, 0.26), "porcelain")
+			x += 0.08
+		else:
+			lmesh(o, yaw, Vector3(x + 0.04, 0.1, 0.14), cyl(0.08, 0.16), "copper")
+			x += 0.2
+
+func pot_rack(o: Vector3, yaw: float, length: float) -> void:
+	lbox(o, yaw, Vector3(length * 0.5, 0, 0.25), Vector3(length, 0.03, 0.03), "black")
+	for bx in [0.05, length - 0.05]:
+		lbox(o, yaw, Vector3(bx, 0, 0.12), Vector3(0.03, 0.03, 0.26), "black")
+	var x := 0.2
+	while x < length - 0.1:
+		lbox(o, yaw, Vector3(x, -0.1, 0.25), Vector3(0.01, 0.2, 0.01), "black")
+		lmesh(o, yaw, Vector3(x, -0.28, 0.25), cyl(0.09 + fmod(x, 0.05), 0.16), "copper")
+		x += 0.3
+
+func chest(o: Vector3, yaw: float) -> void:
+	lbox(o, yaw, Vector3(0, 0.25, 0), Vector3(0.95, 0.5, 0.5), "leather", true)
+	lbox(o, yaw, Vector3(0, 0.53, 0), Vector3(0.97, 0.06, 0.52), "walnut")
+	for bx in [-0.3, 0.3]:
+		lbox(o, yaw, Vector3(bx, 0.28, 0), Vector3(0.05, 0.56, 0.53), "brass")
+
+func globe(o: Vector3) -> void:
+	lmesh(o, 0, Vector3(0, 0.02, 0), cyl(0.22, 0.04, 12), "walnut")
+	lmesh(o, 0, Vector3(0, 0.45, 0), cyl(0.025, 0.86, 6), "walnut")
+	var sp := SphereMesh.new()
+	sp.radius = 0.26
+	sp.height = 0.52
+	sp.radial_segments = 16
+	sp.rings = 8
+	lmesh(o, 0, Vector3(0, 1.0, 0), sp, "paper")
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.27
+	ring.outer_radius = 0.29
+	ring.rings = 16
+	builder.add_mesh(ring, Transform3D(Basis(Vector3.RIGHT, PI * 0.5).rotated(Vector3.UP, 0.4), o + Vector3(0, 1.0, 0)), "brass")
+
+func music_stand(o: Vector3, yaw: float) -> void:
+	lmesh(o, yaw, Vector3(0, 0.55, 0), cyl(0.012, 1.1, 6), "black")
+	lbox(o, yaw, Vector3(0, 0.02, 0), Vector3(0.36, 0.02, 0.36), "black")
+	lbox(o, yaw, Vector3(0, 1.15, 0.03), Vector3(0.5, 0.36, 0.01), "black")
+	lbox(o, yaw, Vector3(0, 1.16, 0.04), Vector3(0.42, 0.28, 0.005), "paper")
+
+## Bàn làm việc có hộc kéo (mặt bàn quay về +Z cục bộ)
+func desk(o: Vector3, yaw: float, w := 1.4, d := 0.7) -> void:
+	lbox(o, yaw, Vector3(0, 0.76, 0), Vector3(w, 0.05, d), "walnut", true)
+	lbox(o, yaw, Vector3(w * 0.5 - 0.22, 0.37, 0), Vector3(0.42, 0.74, d - 0.04), "walnut")
+	lbox(o, yaw, Vector3(-w * 0.5 + 0.04, 0.37, 0), Vector3(0.06, 0.74, d - 0.04), "walnut")
+	for dy in [0.2, 0.45, 0.65]:
+		lbox(o, yaw, Vector3(w * 0.5 - 0.22, dy, d * 0.5 - 0.01), Vector3(0.36, 0.18, 0.02), "oak")
+		lbox(o, yaw, Vector3(w * 0.5 - 0.22, dy, d * 0.5 + 0.01), Vector3(0.08, 0.02, 0.02), "brass")
 
 # ============================ Công cụ ============================
 func m(name: String) -> Material:
 	return builder.mat(name)
 
-func prop(id: String, pos: Vector3, yaw_deg := 0.0, scale := 1.0, solid := true) -> Node3D:
+func prop(id: String, pos: Vector3, yaw_deg := 0.0, scale := 1.0, solid := true, ground := true) -> Node3D:
 	if not _scenes.has(id):
 		_scenes[id] = load(PROPS % [id, id])
 	var n: Node3D = _scenes[id].instantiate()
@@ -48,14 +167,17 @@ func prop(id: String, pos: Vector3, yaw_deg := 0.0, scale := 1.0, solid := true)
 	n.rotation.y = deg_to_rad(yaw_deg)
 	n.scale = Vector3.ONE * scale
 	add_child(n)
+	var ab := AABB()
+	var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (n.global_transform.affine_inverse() * mi.global_transform) * mi.get_aabb()
+		ab = b if first else ab.merge(b)
+		first = false
+	if ground:
+		n.position.y = pos.y - ab.position.y * scale     # đáy món đồ chạm đúng mặt sàn/mặt bàn
 	if solid:
-		var ab := AABB()
-		var first := true
-		for mi in n.find_children("*", "MeshInstance3D", true, false):
-			var b: AABB = (n.global_transform.affine_inverse() * mi.global_transform) * mi.get_aabb()
-			ab = b if first else ab.merge(b)
-			first = false
 		var body := StaticBody3D.new()
+		body.collision_layer = 2      # camera không va vào bàn ghế
 		var cs := CollisionShape3D.new()
 		var sh := BoxShape3D.new()
 		sh.size = ab.size
@@ -411,7 +533,7 @@ func _outside() -> void:
 			lamp_post(Vector3(x, 0, z))
 	# vườn
 	for s in [-1.0, 1.0]:
-		var st := prop("gothic_statue", Vector3(s * 5.2, 1.2, 12.0), 90.0 * -s, 1.0, true)
+		var st := prop("gothic_statue", Vector3(s * 5.2, 0.0, 12.0), 90.0 * -s, 1.0, true)
 		st.name = "Statue"
 	note("Fountain", Vector3(0, 0.6, 9.6), "Đài phun nước",
 		"Nước đọng đen ngòm. Trên mặt nước nổi mấy cánh hồng trắng — còn tươi, như vừa mới rắc tối nay.",
@@ -459,169 +581,225 @@ func _outside() -> void:
 
 # ============================ Tầng trệt ============================
 func _foyer() -> void:
-	var ch := prop("Chandelier_01", Vector3(0, 9.0, -5.0), 0.0, 0.012, false)
+	room("foyer")
+	var ch := prop("Chandelier_01", Vector3(0, 9.0, -5.0), 0.0, 0.012, false, false)
 	ch.rotation.x = -PI * 0.5
 	var cl := OmniLight3D.new()
 	cl.light_color = Color(1, 0.78, 0.5)
-	cl.light_energy = 1.4
-	cl.omni_range = 9.0
-	cl.position = Vector3(0, 7.6, -5.0)
+	cl.light_energy = 1.6
+	cl.omni_range = 10.0
+	cl.position = Vector3(0, 7.4, -5.0)
 	add_child(cl)
-	var clock := prop("vintage_grandfather_clock_01", Vector3(-3.55, 0.12, -1.8), 90.0, 1.0)
-	note("Clock", Vector3(-3.4, 1.0, -1.8), "Đồng hồ quả lắc",
+	# hai bên cửa chính: đồng hồ quả lắc (tây) — giá áo + ghế chờ (đông)
+	prop("vintage_grandfather_clock_01", Vector3(-3.6, 0, -1.6), 90.0)
+	note("Clock", Vector3(-3.4, 1.0, -1.6), "Đồng hồ quả lắc",
 		"Quả lắc đứng im. Hai kim dừng ở 11 giờ 40 — và mặt kính có một vết nứt hình mạng nhện.",
 		{"flag": "saw_clock", "marker": 1.4})
-	painting("henri", Vector3(3.87, 2.3, -2.0), -PI * 0.5, 1.0, 1.25)
-	note("HenriPortrait", Vector3(3.6, 1.0, -2.0), "Chân dung Henri Morel",
-		"Tấm biển đồng dưới khung: \"Henri Morel — tự hoạ, 1941\".\nNgười hoạ sĩ không vẽ khuôn mặt mình. Chỉ có đôi bàn tay dính sơn đỏ.",
-		{"marker": 1.6})
-	# giá treo áo + áo choàng của Lena
-	mesh_box(Vector3(3.3, 0.9, -0.7), Vector3(0.06, 1.8, 0.06), "wood")
-	cbox(Vector3(3.3, 1.75, -0.7), Vector3(0.4, 0.04, 0.04), Color(0.3, 0.2, 0.1))
-	var coat := cbox(Vector3(3.3, 1.25, -0.62), Vector3(0.42, 0.9, 0.14), Color(0.78, 0.72, 0.6))
-	coat.rotation.y = 0.2
-	note("Coat", Vector3(3.2, 0.7, -0.7), "Áo choàng nữ màu kem",
+	lbox(Vector3(3.4, 0, -0.8), 0, Vector3(0, 0.9, 0), Vector3(0.06, 1.8, 0.06), "walnut", true)
+	lbox(Vector3(3.4, 0, -0.8), 0, Vector3(0, 0.02, 0), Vector3(0.4, 0.04, 0.4), "walnut")
+	for hy in [0.0, 1.5]:
+		lbox(Vector3(3.4, 0, -0.8), hy * 60.0, Vector3(0, 1.72, 0), Vector3(0.44, 0.03, 0.03), "brass")
+	var coat := cbox(Vector3(3.36, 1.22, -0.74), Vector3(0.4, 0.95, 0.16), Color(0.72, 0.66, 0.54))
+	coat.rotation.y = 0.25
+	cbox(Vector3(3.5, 1.58, -0.9), Vector3(0.26, 0.12, 0.26), Color(0.2, 0.14, 0.1))   # mũ dạ
+	note("Coat", Vector3(3.2, 0.7, -0.8), "Áo choàng nữ màu kem",
 		"Áo choàng dạ của phụ nữ, kiểu may ở Sài Gòn. Trong túi áo có một tấm vé xe đã bấm lỗ.",
 		{"give": "bus_ticket", "flag": "found_ticket", "marker": 1.2,
 		"after": ["Leon|Vé xe ngày 2/9/1943... chị đã đến đây. Và chưa từng rời đi."]})
-	prop("side_table_01", Vector3(-3.4, 0, -7.0), 90.0)
-	prop("antique_ceramic_vase_01", Vector3(-3.4, 0.55, -7.0), 0.0, 1.0, false)
-	prop("ornate_mirror_01", Vector3(-3.86, 1.7, -7.0), 90.0, 1.3, false)
-	var ped := mesh_box(Vector3(2.9, 0.55, -8.8), Vector3(0.45, 1.1, 0.45), "stone_ext", self, true)
-	ped.name = "Pedestal"
-	prop("marble_bust_01", Vector3(2.9, 1.1, -8.8), -120.0, 1.2, false)
+	lmesh(Vector3(2.9, 0, -0.5), 0, Vector3(0, 0.3, 0), cyl(0.13, 0.6, 12), "porcelain")    # ống cắm ô
+	lbox(Vector3(2.95, 0, -0.45), 0, Vector3(0, 0.55, 0), Vector3(0.03, 0.9, 0.03), "black")
+	prop("painted_wooden_bench", Vector3(3.55, 0, -6.4), -90.0)
+	# tường tây: bàn console + gương + bình hoa
+	prop("chinese_console_table", Vector3(-3.7, 0, -6.4), 90.0)
+	prop("ceramic_vase_02", Vector3(-3.72, 0.66, -6.9), 0.0, 1.3, false)
+	prop("brass_vase_01", Vector3(-3.72, 0.66, -5.9), 0.0, 0.8, false)
+	prop("ornate_mirror_01", Vector3(-3.86, 1.8, -6.4), 90.0, 1.3, false, false)
+	painting("henri", Vector3(3.87, 2.4, -3.2), -PI * 0.5, 1.0, 1.25)
+	note("HenriPortrait", Vector3(3.6, 1.0, -3.2), "Chân dung Henri Morel",
+		"Tấm biển đồng dưới khung: \"Henri Morel — tự hoạ, 1941\".\nNgười hoạ sĩ không vẽ khuôn mặt mình. Chỉ có đôi bàn tay dính sơn đỏ.",
+		{"marker": 1.6})
+	# chân cầu thang: hai trụ đèn + tượng bán thân
+	for px in [-1.45, 1.45]:
+		lbox(Vector3(px, 0, -2.5), 0, Vector3(0, 0.55, 0), Vector3(0.22, 1.1, 0.22), "walnut", true)
+		candle(Vector3(px, 1.1, -2.5), px > 0, 0.8, 4.0)
+	lbox(Vector3(-2.9, 0, -9.0), 0, Vector3(0, 0.55, 0), Vector3(0.45, 1.1, 0.45), "stone_ext", true)
+	prop("marble_bust_01", Vector3(-2.9, 1.1, -9.0), 60.0, 1.2, false)
+	prop("planter_pot_clay", Vector3(3.3, 0, -9.6), 0.0, 2.0)
+	prop("fern_02", Vector3(3.3, 0.44, -9.6), 0.0, 0.8, false)
+	rug(Vector3(0, 0, -1.3), 2.2, 1.6, "rug_red")
 	for z in [-3.2, -8.0]:
 		sconce(Vector3(-3.87, 2.5, z), PI * 0.5)
 		sconce(Vector3(3.87, 2.5, z), -PI * 0.5)
-	for z in [-3.2, -8.0]:
 		sconce(Vector3(-3.87, 7.0, z), PI * 0.5, false)
 		sconce(Vector3(3.87, 7.0, z), -PI * 0.5, false)
 	painting("landscape", Vector3(-3.87, 6.6, -5.5), PI * 0.5, 2.2, 1.5)
-	prop("fancy_picture_frame_01", Vector3(3.87, 6.6, -5.5), -90.0, 2.5, false)
-	# hành lang sau
-	prop("Rockingchair_01", Vector3(-3.2, 0, -11.4), 60.0)
-	prop("vintage_oil_lamp", Vector3(3.3, 0, -11.6), 0.0, 1.0, true)
+	painting("model_4", Vector3(3.87, 6.6, -5.5), -PI * 0.5, 1.2, 1.5)
+	# hành lang sau (dưới ban công)
+	room("hall_back")
+	prop("side_table_tall_01", Vector3(3.4, 0, -11.6), 0.0)
+	prop("vintage_oil_lamp", Vector3(3.4, 0.76, -11.6), 0.0, 0.8, false)
+	prop("vintage_telephone_wall_clock", Vector3(1.0, 1.6, -11.87), 0.0, 1.0, false, false)
 
 func _drawing() -> void:
-	prop("Sofa_01", Vector3(-9.0, 0, -0.75), 180.0, 1.15)
-	prop("ArmChair_01", Vector3(-11.4, 0, -3.7), 90.0)
-	prop("ArmChair_01", Vector3(-6.6, 0, -3.7), -90.0)
-	prop("chinese_tea_table", Vector3(-9.0, 0, -3.7), 0.0, 1.25)
-	prop("tea_set_01", Vector3(-8.8, 0.62, -3.6), 30.0, 1.1, false)
-	# hộp trà sơn mài
-	var caddy := Node3D.new()
-	caddy.position = Vector3(-9.35, 0.63, -3.85)
-	caddy.rotation.y = 0.4
-	add_child(caddy)
-	cbox(Vector3(0, 0.06, 0), Vector3(0.18, 0.12, 0.13), Color(0.45, 0.05, 0.04), caddy)
-	cbox(Vector3(0, 0.125, 0), Vector3(0.19, 0.02, 0.14), Color(0.7, 0.5, 0.18), caddy)
-	pickup("TeaCaddy", Vector3(-9.35, 0.63, -3.85), "key_brass",
-		"Dưới lớp trà ướp sen đã khô quắt là một chiếc chìa đồng. Đầu chìa khắc chữ \"L\".",
-		{"prompt": "Mở hộp trà", "after": ["Leon|Đúng như chị viết. Chìa phòng của chị..."]})
-	# lò sưởi tường bắc
+	room("drawing")
+	# nhóm ghế quây quanh lò sưởi (tường bắc)
 	var fx := -12.0
 	var fz := -8.0 + W
-	mesh_box(Vector3(fx, 0.6, fz + 0.3), Vector3(2.0, 1.2, 0.6), "stone_ext", self, true)
-	cbox(Vector3(fx, 0.5, fz + 0.61), Vector3(1.0, 0.8, 0.02), Color(0.03, 0.025, 0.02))
-	mesh_box(Vector3(fx, 1.25, fz + 0.36), Vector3(2.3, 0.1, 0.72), "wood")
+	lbox(Vector3(fx, 0, fz), 0, Vector3(0, 0.6, 0.3), Vector3(2.0, 1.2, 0.6), "stone_ext", true)
+	lbox(Vector3(fx, 0, fz), 0, Vector3(0, 0.45, 0.61), Vector3(1.0, 0.8, 0.02), "black")
+	lbox(Vector3(fx, 0, fz), 0, Vector3(0, 1.25, 0.36), Vector3(2.3, 0.1, 0.72), "walnut")
+	lbox(Vector3(fx, 0, fz), 0, Vector3(0, 0.03, 0.9), Vector3(2.2, 0.06, 0.6), "stone_ext")
 	cbox(Vector3(fx, 0.14, fz + 0.45), Vector3(0.7, 0.06, 0.25), Color(0.6, 0.2, 0.05), self, 1.6)
 	var ember := OmniLight3D.new()
 	ember.set_script(FLICKER)
 	ember.light_color = Color(1, 0.4, 0.15)
-	ember.light_energy = 0.7
-	ember.omni_range = 3.0
-	ember.position = Vector3(fx, 0.4, fz + 0.9)
+	ember.light_energy = 0.9
+	ember.omni_range = 4.0
+	ember.position = Vector3(fx, 0.5, fz + 1.0)
 	add_child(ember)
 	prop("mantel_clock_01", Vector3(fx - 0.5, 1.3, fz + 0.36), 0.0, 1.2, false)
 	candle(Vector3(fx + 0.7, 1.3, fz + 0.36), false)
-	painting("landscape", Vector3(fx, 2.4, fz + 0.01), 0.0, 1.5, 1.0)
+	prop("brass_vase_01", Vector3(fx + 0.35, 1.3, fz + 0.36), 0.0, 0.5, false)
+	painting("landscape", Vector3(fx, 2.5, fz + 0.01), 0.0, 1.5, 1.0)
 	note("BurntLetter", Vector3(fx, 0.25, fz + 0.75), "Mẩu thư cháy dở",
 		"Chỉ còn đọc được vài dòng, nét chữ đàn ông:\n\"...đừng để thằng bé tìm đến đây. Bức tranh vẫn chưa xong, và tôi không thể...\"\nPhần còn lại đã thành tro.",
 		{"flag": "read_burnt", "marker": 0.7})
-	prop("Rockingchair_01", Vector3(-13.0, 0, -1.2), 135.0)
-	prop("side_table_01", Vector3(-4.7, 0, -7.2), 0.0)
-	prop("vintage_oil_lamp", Vector3(-4.7, 0.55, -7.2), 0.0, 0.8, false)
-	painting("model_4", Vector3(-13.87, 2.2, -5.5), PI * 0.5, 0.7, 0.9)
+	rug(Vector3(fx, 0, -5.2), 3.4, 2.8, "rug_red")
+	prop("Sofa_01", Vector3(fx, 0, -3.9), 180.0, 1.1)
+	prop("ArmChair_01", Vector3(fx - 1.6, 0, -5.6), 90.0)
+	prop("ArmChair_01", Vector3(fx + 1.6, 0, -5.6), -90.0)
+	prop("chinese_tea_table", Vector3(fx, 0, -5.4), 0.0, 1.25)
+	prop("tea_set_01", Vector3(fx + 0.2, 0.62, -5.3), 30.0, 1.1, false)
+	var caddy := Node3D.new()
+	caddy.position = Vector3(fx - 0.35, 0.63, -5.55)
+	caddy.rotation.y = 0.4
+	add_child(caddy)
+	cbox(Vector3(0, 0.06, 0), Vector3(0.18, 0.12, 0.13), Color(0.45, 0.05, 0.04), caddy)
+	cbox(Vector3(0, 0.125, 0), Vector3(0.19, 0.02, 0.14), Color(0.7, 0.5, 0.18), caddy)
+	pickup("TeaCaddy", Vector3(fx - 0.35, 0.63, -5.55), "key_brass",
+		"Dưới lớp trà ướp sen đã khô quắt là một chiếc chìa đồng. Đầu chìa khắc chữ \"L\".",
+		{"prompt": "Mở hộp trà", "after": ["Leon|Đúng như chị viết. Chìa phòng của chị..."]})
+	# góc đọc sách cạnh cửa sổ tây
+	prop("Rockingchair_01", Vector3(-13.1, 0, -2.3), 120.0)
+	prop("side_table_01", Vector3(-13.4, 0, -1.2), 0.0)
+	prop("vintage_oil_lamp", Vector3(-13.4, 0.55, -1.2), 0.0, 0.8, false)
+	# tường nam giữa 2 cửa sổ: tủ sách; tường đông: bàn console + tranh
+	bookshelf(Vector3(-9.0, 0, -0.35), PI, 5)
+	prop("chinese_console_table", Vector3(-4.3, 0, -1.6), -90.0)
+	prop("ceramic_vase_02", Vector3(-4.3, 0.66, -1.9), 0.0, 1.2, false)
+	prop("standing_picture_frame_02", Vector3(-4.3, 0.66, -1.2), -100.0, 1.2, false)
+	painting("model_4", Vector3(-4.13, 2.2, -1.6), -PI * 0.5, 0.7, 0.9)
+	prop("chinese_armchair", Vector3(-6.0, 0, -1.0), 180.0)
+	prop("chinese_armchair", Vector3(-7.3, 0, -1.0), 180.0)
+	prop("planter_pot_clay", Vector3(-4.6, 0, -7.4), 0.0, 2.0)
+	prop("fern_02", Vector3(-4.6, 0.44, -7.4), 40.0, 0.7, false)
+	painting("model_2", Vector3(-13.87, 2.2, -6.0), PI * 0.5, 0.6, 0.75)
 
 func _library() -> void:
-	for i in 4:
-		bookshelf(Vector3(-13.55, 0, -16.6 + i * 1.45), PI * 0.5, 10 + i)
-	for i in 3:
-		bookshelf(Vector3(-11.3 + i * 1.45, 0, -17.55), 0.0, 20 + i)
-	bookshelf(Vector3(-4.45, 0, -15.0), -PI * 0.5, 31)
-	note("ShelfGap", Vector3(-9.85, 1.1, -17.4), "Kệ sách",
+	room("library")
+	for x in [-12.9, -11.5, -6.5, -5.1]:
+		bookshelf(Vector3(x, 0, -17.55), 0.0, int(x * 7))
+	for z in [-16.4, -15.0, -11.0, -9.6]:
+		bookshelf(Vector3(-13.55, 0, z), PI * 0.5, int(z * 5))
+	prop("wooden_ladder", Vector3(-13.3, 0, -12.6), 90.0, 1.0, false)
+	note("ShelfGap", Vector3(-11.5, 1.1, -17.4), "Kệ sách",
 		"Một khoảng trống giữa hàng sách hoạ cụ. Vệt bụi quanh đó còn mới — cuốn sách vừa bị lấy đi gần đây.",
 		{"marker": 0.7})
-	prop("ClassicConsole_01", Vector3(-9.0, 0, -12.0), 0.0)
-	prop("painted_wooden_chair_01", Vector3(-9.0, 0, -11.2), 180.0)
-	prop("vintage_oil_lamp", Vector3(-9.6, 0.95, -12.1), 0.0, 0.7, false)
+	rug(Vector3(-9.0, 0, -13.0), 4.0, 3.0, "rug_green")
+	desk(Vector3(-9.0, 0, -13.4), 180.0, 1.6, 0.8)
+	prop("painted_wooden_chair_01", Vector3(-9.0, 0, -14.2), 0.0)
+	prop("vintage_oil_lamp", Vector3(-9.55, 0.79, -13.4), 0.0, 0.7, false)
 	var l := OmniLight3D.new()
 	l.set_script(FLICKER)
 	l.light_color = Color(1, 0.7, 0.4)
-	l.light_energy = 0.9
-	l.omni_range = 4.0
-	l.position = Vector3(-9.6, 1.6, -12.0)
+	l.light_energy = 1.0
+	l.omni_range = 4.5
+	l.position = Vector3(-9.55, 1.5, -13.4)
 	add_child(l)
-	cbox(Vector3(-8.8, 0.97, -12.0), Vector3(0.32, 0.04, 0.24), Color(0.3, 0.12, 0.08))
-	note("HenriJournal", Vector3(-8.8, 1.0, -12.0), "Nhật ký của Henri Morel",
+	cbox(Vector3(-8.75, 0.8, -13.4), Vector3(0.32, 0.04, 0.24), Color(0.3, 0.12, 0.08))
+	for k in 3:
+		cbox(Vector3(-8.3, 0.81 + k * 0.05, -13.6), Vector3(0.22, 0.05, 0.3), Color(0.2 + k * 0.1, 0.1, 0.08))
+	note("HenriJournal", Vector3(-8.75, 0.85, -13.4), "Nhật ký của Henri Morel",
 		"\"Tháng 8, 1943. Năm người mẫu, năm bức tranh — bức nào cũng thiếu một thứ gì đó. Chúng đẹp, nhưng chúng không sống.\n\nCô gái Sài Gòn có đôi mắt biết nói. Lần này, bức tranh sẽ sống. Dù phải trả bằng gì.\"",
 		{"flag": "read_henri", "marker": 0.6})
-	prop("ArmChair_01", Vector3(-6.0, 0, -9.3), -135.0)
-	prop("side_table_01", Vector3(-5.0, 0, -9.0), 0.0)
-	candle(Vector3(-5.0, 0.55, -9.0))
+	globe(Vector3(-7.4, 0, -12.2))
+	prop("ArmChair_01", Vector3(-5.2, 0, -15.6), -120.0)
+	prop("ArmChair_01", Vector3(-5.2, 0, -13.8), -60.0)
+	prop("round_wooden_table_01", Vector3(-4.95, 0, -14.7), 0.0, 0.55)
+	candle(Vector3(-4.95, 0.56, -14.7))
+	prop("side_table_tall_01", Vector3(-4.5, 0, -9.0), 0.0)
+	prop("brass_vase_01", Vector3(-4.5, 0.76, -9.0), 0.0, 0.6, false)
 
 func _dining() -> void:
-	table(Vector3(9.0, 0, -4.0), Vector3(4.6, 0.78, 1.5))
-	cbox(Vector3(9.0, 0.785, -4.0), Vector3(4.3, 0.01, 0.4), Color(0.6, 0.55, 0.45))
+	room("dining")
+	rug(Vector3(9.0, 0, -4.0), 5.0, 3.0, "rug_red")
+	prop("dining_table", Vector3(9.0, 0, -4.0), 0.0, 1.35)
 	for i in 3:
-		var x := 7.4 + i * 1.6
-		prop("painted_wooden_chair_01", Vector3(x, 0, -3.0), 180.0, 1.0, false)
-		prop("painted_wooden_chair_01", Vector3(x, 0, -5.0), 0.0, 1.0, false)
-	prop("painted_wooden_chair_01", Vector3(11.8, 0, -4.0), -90.0, 1.0, false)
-	prop("painted_wooden_chair_01", Vector3(6.2, 0, -4.0), 90.0, 1.0, false)
-	# ba bộ đĩa — một bộ có khoen khăn ăn khắc chữ L
-	for p in [Vector3(7.4, 0.79, -3.45), Vector3(9.0, 0.79, -4.55), Vector3(10.6, 0.79, -3.45)]:
-		var plate := MeshInstance3D.new()
-		var cy := CylinderMesh.new()
-		cy.top_radius = 0.13
-		cy.bottom_radius = 0.1
-		cy.height = 0.02
-		cy.radial_segments = 16
-		plate.mesh = cy
-		plate.material_override = color_mat(Color(0.88, 0.87, 0.82), 0.3)
-		plate.position = p
-		add_child(plate)
-	cbox(Vector3(10.6, 0.82, -3.2), Vector3(0.05, 0.05, 0.05), Color(0.75, 0.6, 0.3))
-	note("NapkinRing", Vector3(10.6, 0.85, -3.3), "Bàn ăn bày sẵn ba bộ",
+		var x := 7.6 + i * 1.4
+		prop("painted_wooden_chair_01", Vector3(x, 0, -2.9), 180.0, 1.0, false)
+		prop("painted_wooden_chair_01", Vector3(x, 0, -5.1), 0.0, 1.0, false)
+	prop("painted_wooden_chair_01", Vector3(11.0, 0, -4.0), -90.0, 1.0, false)
+	prop("painted_wooden_chair_01", Vector3(7.0, 0, -4.0), 90.0, 1.0, false)
+	var ty := 0.88 * 1.35 + 0.005
+	lbox(Vector3(9.0, ty, -4.0), 0, Vector3(0, 0.003, 0), Vector3(2.6, 0.006, 0.5), "linen")
+	for p in [Vector3(7.6, ty, -3.45), Vector3(9.0, ty, -4.55), Vector3(10.4, ty, -3.45)]:
+		lmesh(p, 0, Vector3(0, 0.01, 0), cyl(0.13, 0.02, 16), "porcelain")
+		lbox(p, 0, Vector3(-0.2, 0.005, 0), Vector3(0.02, 0.01, 0.2), "brass")
+		lbox(p, 0, Vector3(0.2, 0.005, 0), Vector3(0.02, 0.01, 0.2), "brass")
+	lmesh(Vector3(10.4, ty, -3.15), 0, Vector3(0, 0.025, 0), cyl(0.03, 0.05, 10), "brass")
+	note("NapkinRing", Vector3(10.4, ty + 0.05, -3.3), "Bàn ăn bày sẵn ba bộ",
 		"Ba bộ đĩa sứ đặt sẵn, phủ một lớp bụi mỏng. Chiếc khoen khăn ăn bằng bạc ở bộ thứ ba khắc chữ \"L\".\nAi đó vẫn dọn chỗ cho chị Lena suốt mười năm.",
 		{"flag": "saw_table", "marker": 0.6})
-	for x in [8.2, 9.8]:
-		candle(Vector3(x, 0.79, -4.0), x < 9.0, 0.8, 4.5)
-	prop("GothicCabinet_01", Vector3(11.0, 0.45, -7.4), 0.0)
-	painting("model_2", Vector3(13.87, 2.2, -1.5), -PI * 0.5, 0.7, 0.9)
-	sconce(Vector3(4.13, 2.4, -1.5), PI * 0.5)
+	for x in [8.3, 9.7]:
+		candle(Vector3(x, ty, -4.0), x < 9.0, 0.9, 5.0)
+	var cdl := prop("Chandelier_01", Vector3(9.0, 4.4, -4.0), 0.0, 0.008, false, false)
+	cdl.rotation.x = -PI * 0.5
+	prop("painted_wooden_cabinet", Vector3(11.2, 0, -7.55), 0.0, 1.1)
+	prop("tea_set_01", Vector3(11.2, 1.25, -7.6), 0.0, 0.9, false)
+	prop("GothicCabinet_01", Vector3(4.6, 0, -1.6), 90.0, 0.85)
+	painting("model_2", Vector3(13.87, 2.3, -6.6), -PI * 0.5, 0.7, 0.9)
+	painting("landscape", Vector3(9.0, 2.5, -8.0 + W + 0.01), 0.0, 1.6, 1.05)
+	sconce(Vector3(4.13, 2.4, -6.6), PI * 0.5)
+	prop("planter_pot_clay", Vector3(13.4, 0, -0.6), 0.0, 2.0)
+	prop("fern_02", Vector3(13.4, 0.44, -0.6), 10.0, 0.7, false)
 
 func _kitchen() -> void:
-	prop("scandinavian_masonry_heater", Vector3(5.3, 0, -16.6), 90.0)
+	room("kitchen")
+	# dãy tủ bếp + bồn rửa dưới cửa sổ tường bắc (cửa sổ ở x = 7)
+	counter(Vector3(4.2, 0, -18.0 + W), 0.0, 6.0, 2.8)
+	wall_shelf(Vector3(4.3, 1.75, -18.0 + W), 0.0, 1.7, 3)
+	wall_shelf(Vector3(8.0, 1.75, -18.0 + W), 0.0, 2.0, 4)
+	prop("wooden_cutting_board", Vector3(5.2, 0.92, -17.6), 10.0, 1.0, false)
+	prop("wicker_basket_02", Vector3(9.4, 0.92, -17.6), 0.0, 1.4, false)
+	prop("brass_pot_01", Vector3(4.8, 0.92, -17.6), 0.0, 1.0, false)
+	# bếp lò sưởi kiểu Âu ở góc đông bắc + giá treo nồi
+	prop("scandinavian_masonry_heater", Vector3(11.0, 0, -17.2), 0.0)
+	pot_rack(Vector3(9.8, 2.1, -18.0 + W), 0.0, 1.0)
 	var fire := OmniLight3D.new()
 	fire.set_script(FLICKER)
 	fire.light_color = Color(1, 0.45, 0.2)
-	fire.light_energy = 0.5
+	fire.light_energy = 0.6
 	fire.omni_range = 3.0
-	fire.position = Vector3(6.3, 0.6, -16.6)
+	fire.position = Vector3(11.0, 0.6, -16.4)
 	add_child(fire)
-	prop("wooden_display_shelves_01", Vector3(4.35, 0, -12.5), 90.0)
-	table(Vector3(8.0, 0, -13.0), Vector3(2.2, 0.85, 1.0))
-	prop("wooden_cutting_board", Vector3(7.6, 0.85, -13.0), 15.0, 1.0, false)
-	prop("pot_enamel_01", Vector3(8.5, 0.85, -12.8), 0.0, 1.2, false)
-	prop("wicker_basket_01", Vector3(8.4, 0.85, -13.3), 40.0, 1.0, false)
-	prop("wooden_bucket_01", Vector3(6.6, 0, -14.0), 0.0)
-	prop("wine_barrel_01", Vector3(9.8, 0, -17.3), 0.0)
-	prop("wooden_crate_01", Vector3(8.3, 0, -17.4), 10.0)
-	candle(Vector3(8.9, 0.85, -13.3))
-	cbox(Vector3(7.0, 2.0, -18.0 + W + 0.006), Vector3(0.36, 0.5, 0.01), Color(0.82, 0.76, 0.62))
-	cbox(Vector3(7.0, 2.13, -18.0 + W + 0.012), Vector3(0.3, 0.12, 0.004), Color(0.55, 0.15, 0.12))
-	note("Calendar", Vector3(7.0, 1.4, -17.6), "Lịch treo tường",
+	# tường tây: tủ chạn + kệ đồ khô
+	prop("painted_wooden_cabinet_02", Vector3(4.4, 0, -14.8), 90.0, 0.75)
+	prop("wooden_display_shelves_01", Vector3(4.3, 0, -12.6), 90.0)
+	wall_shelf(Vector3(4.0 + W, 1.9, -9.2), 90.0, 1.6, 9)
+	# bàn sơ chế giữa bếp
+	table(Vector3(8.2, 0, -13.2), Vector3(2.2, 0.85, 1.0))
+	prop("pot_enamel_01", Vector3(8.6, 0.85, -13.0), 0.0, 1.2, false)
+	prop("wicker_basket_01", Vector3(7.6, 0.85, -13.4), 40.0, 1.0, false)
+	for k in 5:
+		lmesh(Vector3(7.9 + k * 0.08, 0.85, -12.9), 0, Vector3(0, 0.03, 0), cyl(0.035, 0.06, 8), "glass_jar" if k % 2 else "porcelain")
+	candle(Vector3(9.0, 0.85, -13.5))
+	prop("painted_wooden_chair_01", Vector3(8.2, 0, -12.2), 180.0, 1.0, false)
+	# góc cửa hầm: thùng, bao, giỏ
+	prop("wine_barrel_01", Vector3(10.9, 0, -9.0), 0.0)
+	prop("wooden_crate_01", Vector3(10.6, 0, -10.2), 15.0)
+	prop("wooden_bucket_01", Vector3(6.0, 0, -11.0), 0.0)
+	cbox(Vector3(13.6, 1.8, -12.4), Vector3(0.36, 0.5, 0.01), Color(0.82, 0.76, 0.62)).rotation.y = PI * 0.5
+	note("Calendar", Vector3(13.4, 1.4, -12.4), "Lịch treo tường",
 		"Tờ lịch dừng ở tháng 10 năm 1943. Ngày 14 bị khoanh đỏ, bên cạnh ghi bằng bút chì: \"Bức tranh cuối.\"",
 		{"flag": "saw_calendar", "marker": 0.8})
 	locked_door("CellarDoor", Vector3(11.65, 0, -9.45), true, 1.9, 2.3,
@@ -629,27 +807,41 @@ func _kitchen() -> void:
 		"locked_text": "Cửa hầm khoá bằng một ổ khoá to, mới tinh — lạ lùng giữa căn bếp cũ kỹ này.\nTừ khe cửa thoảng lên mùi hoá chất tráng ảnh."})
 
 func _study() -> void:
-	table(Vector3(0, 0, -16.2), Vector3(2.0, 0.78, 0.9))
-	prop("painted_wooden_chair_01", Vector3(0, 0, -15.4), 180.0)
-	prop("standing_picture_frame_01", Vector3(0.6, 0.78, -16.4), -20.0, 1.0, false)
-	note("StudyPhoto", Vector3(0.6, 0.9, -16.3), "Khung ảnh trên bàn",
+	room("study")
+	rug(Vector3(0, 0, -15.6), 3.0, 2.2, "rug_blue")
+	desk(Vector3(0, 0, -17.0), 0.0, 1.8, 0.8)
+	prop("chinese_armchair", Vector3(0, 0, -16.2), 180.0, 0.95)
+	prop("standing_picture_frame_01", Vector3(0.6, 0.79, -17.2), -20.0, 1.0, false)
+	note("StudyPhoto", Vector3(0.6, 0.9, -17.1), "Khung ảnh trên bàn",
 		"Ảnh Henri đứng cạnh một cô gái mặc áo dài trắng. Khuôn mặt cô gái đã bị ai đó cào xước đến mất hẳn.",
 		{"marker": 0.6})
 	for i in 4:
-		cbox(Vector3(-0.5 + i * 0.12, 0.79, -16.2), Vector3(0.22, 0.01, 0.3), Color(0.85, 0.8, 0.68)).rotation.y = i * 0.3
-	note("GalleryLetters", Vector3(-0.4, 0.85, -16.2), "Thư từ Paris",
+		cbox(Vector3(-0.5 + i * 0.12, 0.8, -17.0), Vector3(0.22, 0.01, 0.3), Color(0.85, 0.8, 0.68)).rotation.y = i * 0.3
+	note("GalleryLetters", Vector3(-0.4, 0.85, -17.0), "Thư từ Paris",
 		"Thư của một phòng tranh ở Paris, năm 1942:\n\"Thưa ông Morel, bộ chân dung không mặt của ông khiến khách xem bất an. Có người nói họ thấy những bức tranh... nhìn theo mình.\"",
 		{"marker": 0.6})
-	candle(Vector3(-0.8, 0.78, -16.5))
-	mesh_box(Vector3(3.4, 0.5, -17.4), Vector3(0.8, 1.0, 0.7), "iron", self, true)
-	cbox(Vector3(3.4, 0.6, -17.04), Vector3(0.18, 0.18, 0.02), Color(0.7, 0.55, 0.3))
-	note("Safe", Vector3(3.4, 0.6, -16.8), "Két sắt",
+	prop("vintage_oil_lamp", Vector3(-0.75, 0.79, -17.2), 0.0, 0.7, false)
+	var l := OmniLight3D.new()
+	l.set_script(FLICKER)
+	l.light_color = Color(1, 0.7, 0.4)
+	l.light_energy = 0.9
+	l.omni_range = 4.0
+	l.position = Vector3(-0.75, 1.5, -17.0)
+	add_child(l)
+	lbox(Vector3(3.3, 0, -17.4), 0, Vector3(0, 0.5, 0), Vector3(0.8, 1.0, 0.7), "black", true)
+	lbox(Vector3(3.3, 0, -17.4), 0, Vector3(0, 0.6, 0.36), Vector3(0.18, 0.18, 0.02), "brass")
+	note("Safe", Vector3(3.3, 0.6, -16.8), "Két sắt",
 		"Két sắt khoá bằng mặt số. Mặt số có bốn vòng. Chưa phải lúc.", {"marker": 0.8})
-	bookshelf(Vector3(-3.55, 0, -14.5), PI * 0.5, 41)
-	painting("model_1", Vector3(3.87, 2.3, -14.8), -PI * 0.5, 0.7, 0.9)
+	bookshelf(Vector3(-3.55, 0, -16.6), PI * 0.5, 41)
+	bookshelf(Vector3(-3.55, 0, -15.2), PI * 0.5, 42)
+	prop("drawer_cabinet", Vector3(3.7, 0, -14.6), -90.0, 0.9)
+	globe(Vector3(2.8, 0, -13.0))
+	painting("model_1", Vector3(3.87, 2.4, -14.6), -PI * 0.5, 0.7, 0.9)
+	painting("landscape", Vector3(-1.8, 2.3, -12.0 - W - 0.01), PI, 1.2, 0.8)
 
 # ============================ Lầu 1 ============================
 func _gallery() -> void:
+	room("gallery")
 	var plaques := [
 		["model_1", -12.5, "Marie — 1931"], ["model_2", -10.4, "Hélène — 1934"], ["model_3", -5.6, "Thu — 1936"],
 		["model_4", -3.0, "Camille — 1938"], ["model_5", 3.0, "Mai — 1941"], ["blank", 6.2, "Lena — 1943"],
@@ -667,46 +859,69 @@ func _gallery() -> void:
 		i += 1
 	for x in [-11.5, -6.5, 1.5, 7.5, 12.5]:
 		sconce(Vector3(x, F1 + 2.5, -13.0 + W), 0.0)
-	prop("painted_wooden_bench", Vector3(-7.0, F1, -11.3), 0.0, 1.0)
-	prop("antique_ceramic_vase_01", Vector3(13.4, F1, -11.7), 0.0, 1.4)
+	# phía nam hành lang: bàn console + bình hoa, ghế băng ngồi ngắm tranh
+	for x in [-12.0, 12.0]:
+		prop("chinese_console_table", Vector3(x, F1, -10.5 - W - 0.18), 180.0)
+		prop("ceramic_vase_02", Vector3(x - 0.4, F1 + 0.66, -10.75), 0.0, 1.2, false)
+		candle(Vector3(x + 0.4, F1 + 0.66, -10.75), false)
+	prop("painted_wooden_bench", Vector3(-7.6, F1, -11.2), 0.0)
+	prop("painted_wooden_bench", Vector3(4.6, F1, -11.2), 0.0)
+	for x in [-13.5, 13.5]:
+		prop("planter_pot_clay", Vector3(x, F1, -12.6), 0.0, 2.0)
+		prop("fern_02", Vector3(x, F1 + 0.44, -12.6), 30.0, 0.7, false)
 	zone(Vector3(0, F1 + 1, -11.7), Vector3(3, 2, 2), [
 		"Người kể chuyện|Dọc hành lang là những bức chân dung phụ nữ. Không bức nào có khuôn mặt."], "entered_gallery")
 
 func _lena_room() -> void:
+	room("lena_room")
 	locked_door("LenaDoor", Vector3(-9.6, F1, -10.5), true, 1.2, 2.6,
 		{"required_item": "key_brass", "door_title": "Phòng của Lena", "open_flag": "lena_door_open",
 		"locked_text": "Cửa khoá. Tấm biển nhỏ trên cửa viết nắn nót: \"Lena\".",
 		"unlock_text": "Chiếc chìa khắc chữ L vừa khít ổ khoá. Cánh cửa mở ra với tiếng kẽo kẹt dài."})
-	prop("GothicBed_01", Vector3(-12.8, F1, -5.5), 90.0)
-	prop("ClassicNightstand_01", Vector3(-13.5, F1, -3.6), 90.0)
-	prop("standing_picture_frame_01", Vector3(-13.5, F1 + 0.7, -3.6), 70.0, 1.0, false)
-	note("SiblingsPhoto", Vector3(-13.4, F1 + 0.8, -3.6), "Ảnh trên tủ đầu giường",
+	# giường: đầu giường áp tường đông, hai tủ đầu giường hai bên, rương ở chân giường
+	rug(Vector3(-5.9, F1, -5.0), 2.8, 2.6, "rug_blue")
+	prop("GothicBed_01", Vector3(-5.15, F1, -5.0), -90.0)
+	prop("ClassicNightstand_01", Vector3(-4.45, F1, -3.45), -90.0)
+	prop("ClassicNightstand_01", Vector3(-4.45, F1, -6.55), -90.0)
+	candle(Vector3(-4.45, F1 + 0.66, -6.55))
+	prop("standing_picture_frame_01", Vector3(-4.45, F1 + 0.66, -3.45), -110.0, 1.0, false)
+	note("SiblingsPhoto", Vector3(-4.5, F1 + 0.8, -3.45), "Ảnh trên tủ đầu giường",
 		"Ảnh hai chị em ở bến Nhà Rồng năm 1938. Leon mới tám tuổi, nắm vạt áo chị không chịu buông.",
 		{"marker": 0.6})
-	candle(Vector3(-13.5, F1 + 0.7, -3.3))
-	prop("vintage_wooden_drawer_01", Vector3(-4.6, F1, -5.5), -90.0)
-	prop("ornate_mirror_01", Vector3(-4.13, F1 + 1.7, -5.5), -90.0, 1.4, false)
-	pickup("Hairpin", Vector3(-4.75, F1 + 1.1, -5.0), "hairpin", "",
+	chest(Vector3(-7.0, F1, -5.0), 90.0)
+	painting("model_5", Vector3(-4.13, F1 + 2.4, -5.0), -PI * 0.5, 0.7, 0.9)
+	# bàn trang điểm (tường tây, giữa góc và cửa sổ) + gương
+	prop("vintage_wooden_drawer_01", Vector3(-13.5, F1, -8.4), 90.0, 0.85)
+	prop("ornate_mirror_01", Vector3(-13.87, F1 + 1.75, -8.4), 90.0, 1.2, false, false)
+	prop("brass_vase_01", Vector3(-13.5, F1 + 0.93, -9.0), 0.0, 0.4, false)
+	pickup("Hairpin", Vector3(-13.45, F1 + 0.93, -8.1), "hairpin", "",
 		{"after": ["Leon|Kẹp tóc của chị... chị chưa bao giờ ra khỏi nhà mà không cài nó."]})
-	cbox(Vector3(-4.75, F1 + 1.1, -5.95), Vector3(0.2, 0.04, 0.26), Color(0.22, 0.15, 0.25))
-	note("LenaDiary", Vector3(-4.75, F1 + 1.15, -5.95), "Nhật ký của Lena",
+	# bàn viết dưới cửa sổ nam + nhật ký
+	desk(Vector3(-11.0, F1, -0.55), 180.0, 1.2, 0.6)
+	prop("painted_wooden_chair_01", Vector3(-11.0, F1, -1.35), 0.0)
+	cbox(Vector3(-10.8, F1 + 0.8, -0.6), Vector3(0.2, 0.04, 0.26), Color(0.22, 0.15, 0.25))
+	candle(Vector3(-11.4, F1 + 0.79, -0.5))
+	note("LenaDiary", Vector3(-10.8, F1 + 0.85, -0.6), "Nhật ký của Lena",
 		"\"Ngày 9 tháng 10. Ông Henri bắt mình ngồi làm mẫu mỗi đêm trên gác mái. Bức tranh gần xong rồi.\n\nLạ lắm. Mỗi lần nhìn vào nó, mình thấy mình mờ đi một chút, còn cô gái trong tranh thì rõ hơn.\n\nCửa gác mái luôn khoá. Ông ấy giữ chìa. Nhưng ổ khoá cũ lắm rồi — một chiếc kẹp tóc là đủ.\"",
 		{"flag": "read_diary", "marker": 0.6})
-	prop("vintage_suitcase", Vector3(-10.0, F1 + 0.34, -9.6), 10.0)
-	note("Suitcase", Vector3(-10.0, F1 + 0.3, -9.4), "Chiếc vali",
+	# tủ quần áo (tường bắc, sát góc tây) + vali đã xếp sẵn cạnh cửa
+	prop("painted_wooden_cabinet_02", Vector3(-12.6, F1, -10.5 + W + 0.33), 0.0, 0.75)
+	prop("vintage_suitcase", Vector3(-8.0, F1, -9.95), 0.0)
+	note("Suitcase", Vector3(-8.0, F1 + 0.3, -9.8), "Chiếc vali",
 		"Vali đã xếp sẵn quần áo, buộc dây cẩn thận. Trên nắp dán nhãn: \"Về Sài Gòn — 15/10/1943\".\nChị ấy đã định về nhà.",
 		{"flag": "saw_suitcase", "marker": 0.6})
-	prop("ArmChair_01", Vector3(-6.0, F1, -1.2), 160.0)
-	painting("model_5", Vector3(-13.87, F1 + 2.2, -8.0), PI * 0.5, 0.6, 0.75)
+	prop("ArmChair_01", Vector3(-13.2, F1, -1.2), 135.0)
 	zone(Vector3(-9, F1 + 1, -8.5), Vector3(4, 2, 2), [
 		"Người kể chuyện|Căn phòng sạch sẽ như vừa có người ở. Chiếc giường còn hằn vết lưng ai đó vừa nằm."],
 		"entered_lena", "lena_door_open")
 
 func _music() -> void:
-	# đàn piano đứng (tự dựng)
+	room("music")
+	rug(Vector3(7.8, F1, -5.0), 4.0, 3.2, "rug_green")
+	# đàn piano đứng áp tường tây
 	var p := Node3D.new()
-	p.position = Vector3(13.4, F1, -6.0)
-	p.rotation.y = -PI * 0.5
+	p.position = Vector3(4.45, F1, -5.0)
+	p.rotation.y = PI * 0.5
 	add_child(p)
 	cbox(Vector3(0, 0.65, 0), Vector3(1.5, 1.3, 0.55), Color(0.03, 0.025, 0.025), p)
 	cbox(Vector3(0, 0.76, 0.38), Vector3(1.4, 0.06, 0.24), Color(0.9, 0.88, 0.82), p)
@@ -715,20 +930,28 @@ func _music() -> void:
 			continue
 		cbox(Vector3(-0.66 + k * 0.07, 0.8, 0.33), Vector3(0.035, 0.04, 0.14), Color(0.02, 0.02, 0.02), p)
 	cbox(Vector3(0, 1.0, 0.31), Vector3(0.5, 0.3, 0.02), Color(0.85, 0.8, 0.68), p)
+	for lx in [-0.65, 0.65]:
+		cbox(Vector3(lx, 0.3, 0.42), Vector3(0.08, 0.6, 0.08), Color(0.03, 0.025, 0.025), p)
 	var pb := StaticBody3D.new()
 	var pcs := CollisionShape3D.new()
 	var psh := BoxShape3D.new()
-	psh.size = Vector3(1.5, 1.3, 0.7)
+	psh.size = Vector3(1.5, 1.3, 0.75)
 	pcs.shape = psh
-	pcs.position = Vector3(0, 0.65, 0.05)
+	pcs.position = Vector3(0, 0.65, 0.1)
 	pb.add_child(pcs)
 	p.add_child(pb)
-	cbox(Vector3(12.5, F1 + 0.25, -6.0), Vector3(0.4, 0.5, 0.9), Color(0.05, 0.04, 0.04))
-	candle(Vector3(13.3, F1 + 1.3, -5.4))
-	note("Piano", Vector3(12.9, F1 + 0.9, -6.0), "Cây đàn piano",
+	lbox(Vector3(5.4, F1, -5.0), 90.0, Vector3(0, 0.25, 0), Vector3(0.9, 0.5, 0.4), "leather", true)
+	candle(Vector3(4.5, F1 + 1.3, -4.4))
+	note("Piano", Vector3(5.0, F1 + 0.9, -5.0), "Cây đàn piano",
 		"Cây đàn phủ bụi, trừ những phím đàn — sạch bóng, không một vết tay. Trên giá nhạc là bản \"Đêm Đà Lạt\", dưới góc ký tên: Hazel.",
 		{"flag": "saw_piano", "marker": 0.6})
-	prop("side_table_01", Vector3(5.0, F1, -1.0), 0.0)
+	music_stand(Vector3(6.6, F1, -3.4), -120.0)
+	music_stand(Vector3(6.9, F1, -6.6), -60.0)
+	# ghế khách nghe đàn
+	prop("sofa_02", Vector3(10.8, F1, -5.0), -90.0)
+	prop("chinese_armchair", Vector3(9.6, F1, -2.6), -150.0)
+	prop("chinese_armchair", Vector3(9.6, F1, -7.4), -30.0)
+	prop("round_wooden_table_01", Vector3(12.8, F1, -1.2), 0.0, 0.5)
 	var horn := MeshInstance3D.new()
 	var hc := CylinderMesh.new()
 	hc.top_radius = 0.22
@@ -736,42 +959,63 @@ func _music() -> void:
 	hc.height = 0.4
 	horn.mesh = hc
 	horn.material_override = m("gold")
-	horn.position = Vector3(5.0, F1 + 0.95, -1.05)
+	horn.position = Vector3(12.8, F1 + 0.9, -1.25)
 	horn.rotation.x = 0.9
 	add_child(horn)
-	cbox(Vector3(5.0, F1 + 0.62, -1.0), Vector3(0.36, 0.14, 0.36), Color(0.2, 0.1, 0.06))
-	note("Gramophone", Vector3(5.0, F1 + 0.8, -1.0), "Máy hát",
+	cbox(Vector3(12.8, F1 + 0.58, -1.2), Vector3(0.36, 0.14, 0.36), Color(0.2, 0.1, 0.06))
+	note("Gramophone", Vector3(12.8, F1 + 0.8, -1.2), "Máy hát",
 		"Đĩa hát vẫn nằm trên mâm. Nhãn đĩa: \"Hazel — Đêm Đà Lạt, phòng trà Le Lido, 1943\".",
 		{"marker": 0.7})
-	prop("Sofa_01", Vector3(8.5, F1, -1.0), 180.0)
-	prop("ArmChair_01", Vector3(6.0, F1, -6.0), 120.0)
-	painting("model_3", Vector3(4.13, F1 + 2.2, -6.5), PI * 0.5, 0.7, 0.9)
+	painting("model_3", Vector3(13.87, F1 + 2.2, -8.5), -PI * 0.5, 0.7, 0.9)
+	prop("planter_pot_clay", Vector3(4.6, F1, -9.8), 0.0, 2.0)
+	prop("fern_02", Vector3(4.6, F1 + 0.44, -9.8), 0.0, 0.7, false)
 
 func _master() -> void:
-	prop("GothicBed_01", Vector3(-10.0, F1, -16.7), 0.0, 1.1)
-	prop("ClassicNightstand_01", Vector3(-11.4, F1, -17.5), 0.0)
-	prop("ClassicNightstand_01", Vector3(-8.6, F1, -17.5), 0.0)
-	candle(Vector3(-8.6, F1 + 0.7, -17.5))
-	prop("GothicCabinet_01", Vector3(-3.0, F1 + 0.45, -15.5), -90.0)
-	prop("ornate_mirror_01", Vector3(-13.87, F1 + 1.7, -15.5), 90.0, 1.5, false)
-	cbox(Vector3(-13.8, F1 + 1.55, -15.5), Vector3(0.04, 1.4, 0.95), Color(0.03, 0.03, 0.03))
-	note("CoveredMirror", Vector3(-13.5, F1 + 1.0, -15.5), "Chiếc gương bị phủ",
-		"Tấm vải đen trùm kín mặt gương, ghim chặt bốn góc. Người ta chỉ phủ gương khi trong nhà có người chết.",
-		{"marker": 0.9})
-	note("MasterBed", Vector3(-10.0, F1 + 0.6, -15.4), "Giường của Henri",
+	room("master")
+	rug(Vector3(-4.4, F1, -15.5), 3.0, 3.4, "rug_red")
+	prop("GothicBed_01", Vector3(-3.1, F1, -15.5), -90.0, 1.1)
+	prop("ClassicNightstand_01", Vector3(-2.45, F1, -13.75), -90.0)
+	prop("ClassicNightstand_01", Vector3(-2.45, F1, -17.3), -90.0)
+	candle(Vector3(-2.45, F1 + 0.66, -17.3))
+	note("MasterBed", Vector3(-3.6, F1 + 0.6, -15.5), "Giường của Henri",
 		"Chăn gối phẳng phiu, thơm mùi xà phòng. Bà Martha vẫn dọn phòng cho một người đã biệt tích mười năm.",
 		{"marker": 0.6})
+	chest(Vector3(-5.6, F1, -15.5), 90.0)
+	prop("GothicCabinet_01", Vector3(-7.0, F1, -17.45), 0.0, 0.9)
+	# bàn trang điểm tường nam có gương bị phủ vải đen
+	prop("vintage_wooden_drawer_01", Vector3(-12.0, F1, -13.5), 180.0, 0.85)
+	prop("ornate_mirror_01", Vector3(-12.0, F1 + 1.75, -13.0 - W - 0.01), 180.0, 1.2, false, false)
+	cbox(Vector3(-12.0, F1 + 1.75, -13.18), Vector3(0.95, 1.3, 0.04), Color(0.03, 0.03, 0.03))
+	note("CoveredMirror", Vector3(-12.0, F1 + 1.0, -13.8), "Chiếc gương bị phủ",
+		"Tấm vải đen trùm kín mặt gương, ghim chặt bốn góc. Người ta chỉ phủ gương khi trong nhà có người chết.",
+		{"marker": 0.9})
+	prop("ArmChair_01", Vector3(-12.9, F1, -17.0), 45.0)
+	prop("side_table_01", Vector3(-13.5, F1, -16.1), 0.0)
+	prop("vintage_oil_lamp", Vector3(-13.5, F1 + 0.55, -16.1), 0.0, 0.8, false)
+	painting("henri", Vector3(-8.0, F1 + 2.3, -18.0 + W + 0.01), 0.0, 0.8, 1.0)
 
 func _guest_and_stair() -> void:
-	prop("GothicBed_01", Vector3(12.5, F1, -16.2), -90.0)
-	prop("ClassicNightstand_01", Vector3(13.5, F1, -14.0), -90.0)
-	candle(Vector3(13.5, F1 + 0.7, -14.0))
-	note("GuestBed", Vector3(11.5, F1 + 0.6, -16.2), "Phòng khách trọ",
+	room("guest")
+	prop("GothicBed_01", Vector3(13.0, F1, -15.6), -90.0)
+	prop("ClassicNightstand_01", Vector3(13.55, F1, -13.9), -90.0)
+	candle(Vector3(13.55, F1 + 0.66, -13.9))
+	note("GuestBed", Vector3(12.4, F1 + 0.6, -15.6), "Phòng khách trọ",
 		"Giường đã trải ga mới, khăn tắm gấp sẵn. Như thể bà Martha biết tối nay sẽ có khách.",
 		{"marker": 0.6})
-	# chân cầu thang gác mái: thùng gỗ, thang
+	prop("painted_wooden_cabinet_02", Vector3(6.45, F1, -15.6), 90.0, 0.75)
+	desk(Vector3(9.4, F1, -17.45), 0.0, 1.2, 0.6)
+	prop("painted_wooden_chair_01", Vector3(9.4, F1, -16.7), 180.0)
+	cbox(Vector3(9.4, F1 + 0.79, -17.5), Vector3(0.3, 0.01, 0.22), Color(0.85, 0.8, 0.68))
+	rug(Vector3(10.6, F1, -15.4), 2.4, 2.0, "rug_green")
+	# phòng cầu thang gác mái: kho đồ cũ
+	room("attic_stair")
 	prop("wooden_crate_01", Vector3(4.8, F1, -14.0), 30.0)
-	prop("wooden_ladder", Vector3(-1.6, F1 + 1.1, -14.0), 90.0, 1.0, false)
+	prop("wooden_crate_01", Vector3(5.5, F1, -14.6), -10.0)
+	prop("vintage_suitcase", Vector3(3.6, F1, -13.5), 80.0)
+	prop("wooden_ladder", Vector3(-1.6, F1, -14.4), 90.0, 1.0, false)
+	for k in 3:
+		lbox(Vector3(-1.85, F1 + 1.7, -13.6 - k * 0.4), 0, Vector3(0, 0, 0), Vector3(0.12, 0.03, 0.03), "black")
+	cbox(Vector3(-1.75, F1 + 1.2, -14.0), Vector3(0.12, 0.9, 0.4), Color(0.22, 0.2, 0.18))
 	locked_door("AtticDoor", Vector3(-0.6, F1, -13.0), true, 1.2, 2.6,
 		{"lockpick_tool": "hairpin", "lockpick_pins": 3, "door_title": "Cửa lên gác mái", "open_flag": "attic_open",
 		"locked_text": "Cửa gác mái. Ổ khoá cũ gỉ sét, chìa không có ở đây.",
@@ -779,15 +1023,18 @@ func _guest_and_stair() -> void:
 
 # ============================ Gác mái ============================
 func _attic() -> void:
-	# đồ đạc phủ vải, thùng, vali
-	for s in [[Vector3(-11, AT, -14), Vector3(1.6, 1.0, 0.9)], [Vector3(-12, AT, -5), Vector3(1.0, 1.4, 1.0)],
-			[Vector3(-8, AT, -3), Vector3(2.0, 0.8, 1.0)], [Vector3(-6, AT, -15), Vector3(1.2, 1.6, 0.8)]]:
-		sheet(s[0], s[1])
-	for c in [[Vector3(-12.6, AT, -9), 20.0], [Vector3(-12.4, AT + 0.35, -9.2), 50.0], [Vector3(-3.5, AT, -2.0), -15.0], [Vector3(2.0, AT, -1.5), 5.0]]:
-		prop("wooden_crate_01", c[0], c[1], 1.0, true)
-	prop("vintage_suitcase", Vector3(-9.5, AT + 0.34, -9.0), 80.0)
+	room("attic")
+	for sv in [[Vector3(-11, AT, -14), Vector3(1.6, 1.0, 0.9)], [Vector3(-12, AT, -5), Vector3(1.0, 1.4, 1.0)],
+			[Vector3(-8, AT, -3), Vector3(2.0, 0.8, 1.0)], [Vector3(-6, AT, -15), Vector3(1.2, 1.6, 0.8)],
+			[Vector3(-3, AT, -6), Vector3(1.4, 0.9, 0.9)]]:
+		sheet(sv[0], sv[1])
+	for c in [[Vector3(-12.6, AT, -9), 20.0], [Vector3(-3.5, AT, -2.0), -15.0], [Vector3(2.0, AT, -1.5), 5.0], [Vector3(-9.0, AT, -16.8), 40.0]]:
+		prop("wooden_crate_01", c[0], c[1])
+	prop("vintage_suitcase", Vector3(-9.5, AT, -9.0), 80.0)
+	prop("vintage_day_bed", Vector3(-6.5, AT, -9.0), 30.0)
+	chest(Vector3(-11.5, AT, -11.5), 70.0)
 	prop("wine_barrel_01", Vector3(12.6, AT, -16.5), 0.0)
-	# những bức tranh úp mặt vào tường
+	prop("wooden_lantern_01", Vector3(-12.6, AT + 0.62, -9.0), 0.0, 1.0, false)
 	for i in 6:
 		var cv := cbox(Vector3(-13.4, AT + 0.5, -12.0 + i * 0.25), Vector3(0.05, 1.0, 0.8), Color(0.36, 0.3, 0.24))
 		cv.rotation.z = 0.15
@@ -807,15 +1054,16 @@ func _attic() -> void:
 	e.add_child(pt)
 	pt.position = Vector3(0, 1.4, 0.05)
 	pt.rotation = Vector3.ZERO
+	lbox(Vector3(8.4, AT, -6.9), 20, Vector3(0, 0.25, 0), Vector3(0.4, 0.5, 0.4), "walnut", true)
 	for cpos in [Vector3(8.6, AT, -7.4), Vector3(10.4, AT, -7.0), Vector3(9.0, AT, -9.0), Vector3(10.6, AT, -8.6)]:
 		candle(cpos, cpos.x > 10.0, 1.0, 5.0)
 	table(Vector3(11.5, AT, -10.2), Vector3(1.2, 0.8, 0.6))
 	for k in 5:
 		cbox(Vector3(11.1 + k * 0.18, AT + 0.85, -10.2), Vector3(0.05, 0.1, 0.05), Color(0.6 - k * 0.1, 0.1 + k * 0.08, 0.1 + k * 0.05))
+	rug(Vector3(9.6, AT, -8.0), 2.6, 2.6, "rug_red")
 	note("Portrait", Vector3(9.4, AT + 1.0, -7.8), "Bức chân dung",
 		"Chị Lena. Chiếc áo dài trắng, mái tóc đen, nụ cười chị vẫn cười khi xoa đầu Leon.\nĐây là bức tranh duy nhất trong căn nhà có khuôn mặt.\n\nLớp sơn vẫn còn ướt.",
 		{"flag": "saw_portrait", "marker": 1.9, "range": 2.0})
-	# tủ nhỏ cạnh giá vẽ (phá khoá, phần thưởng thêm)
 	var cab := Node3D.new()
 	cab.set_script(CONTAINER)
 	cab.name = "AtticCabinet"
@@ -839,11 +1087,11 @@ func _attic() -> void:
 
 # ============================ Hầm (chương sau) ============================
 func _cellar() -> void:
+	room("cellar")
 	var y := -4.0
 	for i in 4:
 		prop("wine_barrel_01", Vector3(5.0, y, -17.2 + i * 0.85), 90.0)
 	prop("wooden_barrels_01", Vector3(9.0, y, -17.3), 0.0)
-	# phòng tráng ảnh: bàn, khay, đèn đỏ
 	table(Vector3(8.0, y, -9.0), Vector3(2.2, 0.85, 0.8))
 	for k in 3:
 		cbox(Vector3(7.3 + k * 0.7, y + 0.88, -9.0), Vector3(0.5, 0.05, 0.4), Color(0.15, 0.15, 0.15))

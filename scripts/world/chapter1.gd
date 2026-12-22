@@ -17,14 +17,29 @@ func _ready() -> void:
 	GameState.flag_changed.connect(_on_flag)
 	martha.talked.connect(_on_martha)
 	_set_martha(false)
+	_set_player_layers(player, 3)
+	(player as CharacterBody3D).collision_mask = 3     # va cả tường (1) lẫn nội thất (2)
+	martha.get_node("Body").collision_layer = 2
 	_start.call_deferred()
 
 func n(name: String) -> Node3D:
 	return dress.find_child(name, true, false) as Node3D
 
+var _outdoor := true
+
 func _process(_d: float) -> void:
 	if player:
 		GameState.update_room(player.global_position)
+		var out: bool = L.room_at(player.global_position).get("outdoor", false)
+		if out != _outdoor:
+			_outdoor = out
+			_set_player_layers(player, 3 if out else 1)
+
+func _set_player_layers(nd: Node, l: int) -> void:
+	if nd is VisualInstance3D:
+		(nd as VisualInstance3D).layers = l
+	for c in nd.get_children():
+		_set_player_layers(c, l)
 
 func _set_martha(on: bool) -> void:
 	martha.visible = on
