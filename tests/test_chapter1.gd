@@ -48,6 +48,7 @@ func _process(_d: float) -> bool:
 	step += 1
 	# chờ các cảnh dùng hẹn giờ thật (mở cửa, cảnh cắt mở khoá) xong mới đi tiếp
 	var waits := {
+		20: func(): return gs().get_flag("gate_open"),
 		260: func(): return hud.card.visible,
 		276: func(): return gs().has_item("key_brass") and not gs().cinematic,
 		624: func(): return n("LenaDoor").is_open and not gs().cinematic,
@@ -164,17 +165,25 @@ func _process(_d: float) -> bool:
 			check(hud.map_view.visible and gs().ui_blocking, "map opens and blocks")
 			check(gs().visited_rooms.has("foyer") and gs().visited_rooms.has("drawing"), "map remembers visited rooms")
 			hud.map_view.close()
+			# đi bộ thật lên cầu thang gác mái (kiểm tra đủ chỗ đứng thẳng dưới mái)
+			goto(Vector3(-1.6, 4.65, -16.9))
+			player.rotation.y = PI * 0.5
+			room.get_node("CameraRig").look_from(PI * 0.5 + PI, INF, true)
+			Input.action_press("move_up")
+		1000:
+			Input.action_release("move_up")
+			check(player.global_position.y > 9.0, "walked up the attic stair (pos=%s)" % player.global_position)
 			goto(Vector3(8.6, 9.25, -9.0))
-		686:
+		1006:
 			use("Portrait")
-		690:
+		1010:
 			check(gs().get_flag("saw_portrait"), "portrait seen")
 			close_messages()
-		1300:
+		1700:
 			check(hud.pages.visible, "chapter end page")
 			hud.pages.visible = false
 			hud.pages.finished.emit()
-		1304:
+		1704:
 			check(gs().objective_text.begins_with("Hết chương 1"), "end objective")
 			print("RESULT fails=%d" % fails)
 			return true

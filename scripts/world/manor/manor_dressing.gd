@@ -365,6 +365,69 @@ func bookshelf(pos: Vector3, yaw: float, seed_ := 1) -> void:
 	b.position = Vector3(0, 0.05, 0.0)
 	s.add_child(b)
 
+## Cổng sắt hai cánh (bản lề ở hai trụ đá), mở vào trong vườn
+func _iron_gate() -> void:
+	var iron := m("iron")
+	for side in [-1, 1]:
+		var hinge := Node3D.new()
+		hinge.name = "GateLeafL" if side < 0 else "GateLeafR"
+		hinge.position = Vector3(side * 1.58, 0, 24.0)
+		add_child(hinge)
+		var w := 1.56
+		var dirx: float = -side    # cánh trái mọc sang phải, cánh phải mọc sang trái
+		var put := func(c: Vector3, size: Vector3) -> void:
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = size
+			mi.mesh = bm
+			mi.material_override = iron
+			mi.position = c
+			hinge.add_child(mi)
+		# khung + thanh ngang
+		put.call(Vector3(dirx * 0.03, 1.35, 0), Vector3(0.07, 2.7, 0.07))
+		put.call(Vector3(dirx * (w - 0.03), 1.25, 0), Vector3(0.06, 2.5, 0.06))
+		for yy in [0.18, 1.0, 2.2]:
+			put.call(Vector3(dirx * w * 0.5, yy, 0), Vector3(w, 0.06, 0.05))
+		# song sắt đầu nhọn, cao dần về phía bản lề tạo vòm
+		var k := 0.14
+		while k < w - 0.08:
+			var hh := 2.3 + 0.35 * cos((k / w) * PI * 0.5)
+			put.call(Vector3(dirx * k, hh * 0.5, 0), Vector3(0.025, hh, 0.025))
+			var tip := MeshInstance3D.new()
+			var pm := PrismMesh.new()
+			pm.size = Vector3(0.07, 0.12, 0.03)
+			tip.mesh = pm
+			tip.material_override = iron
+			tip.position = Vector3(dirx * k, hh + 0.06, 0)
+			hinge.add_child(tip)
+			k += 0.13
+		# hoa văn tròn giữa cánh
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.17
+		tm.outer_radius = 0.2
+		ring.mesh = tm
+		ring.material_override = iron
+		ring.rotation.x = PI * 0.5
+		ring.position = Vector3(dirx * w * 0.5, 1.6, 0)
+		hinge.add_child(ring)
+	# xích + ổ khoá gỉ quấn giữa hai cánh
+	var lock := Node3D.new()
+	lock.name = "GateChain"
+	lock.position = Vector3(0, 1.0, 24.06)
+	add_child(lock)
+	for i in 6:
+		var l := MeshInstance3D.new()
+		var t2 := TorusMesh.new()
+		t2.inner_radius = 0.025
+		t2.outer_radius = 0.04
+		l.mesh = t2
+		l.material_override = color_mat(Color(0.25, 0.14, 0.08), 0.6)
+		l.position = Vector3(-0.15 + i * 0.06, 0.05 * sin(i * 1.3), 0)
+		l.rotation = Vector3(PI * 0.5 * (i % 2), 0, 0.3)
+		lock.add_child(l)
+	cbox(Vector3(0.05, -0.12, 0.02), Vector3(0.1, 0.12, 0.05), Color(0.3, 0.17, 0.08), lock)
+
 func zone(pos: Vector3, size: Vector3, lines: Array, flag := "", required := "") -> void:
 	var a := Area3D.new()
 	a.set_script(ZONE)
@@ -518,8 +581,7 @@ func _outside() -> void:
 		"after": ["Leon|Thư của chị... gửi cho mình? Sao lại nằm ở đây suốt mười năm?",
 			"Người kể chuyện|Có ai đó đã giữ chúng lại. Và cũng chính người đó vừa muốn Leon tìm thấy."]})
 	# cổng sắt
-	var gate := prop("large_iron_gate", Vector3(0, 0, 24.0), 0.0, 1.08, false)
-	gate.name = "GateModel"
+	_iron_gate()
 	var gb := StaticBody3D.new()
 	gb.name = "GateBody"
 	var gcs := CollisionShape3D.new()

@@ -99,14 +99,17 @@ func _on_gate(_p: Node) -> void:
 		return
 	var g := n("Gate")
 	g.enabled = false
-	var model := n("GateModel")
-	var hinge := Node3D.new()
-	hinge.position = Vector3(-1.6, 0, 24.0)
-	dress.add_child(hinge)
-	model.reparent(hinge)
 	n("GateBody").get_child(0).set_deferred("disabled", true)
-	var tw := create_tween()
-	tw.tween_property(hinge, "rotation:y", deg_to_rad(-100), 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# xích rơi xuống, hai cánh cổng mở vào trong vườn
+	var chain := n("GateChain")
+	var tc := create_tween()
+	tc.tween_property(chain, "position:y", 0.05, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	GameState.sfx("lock_click", -4.0)
+	await get_tree().create_timer(0.5).timeout
+	GameState.sfx("door_open", -6.0)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(n("GateLeafL"), "rotation:y", deg_to_rad(105), 2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(n("GateLeafR"), "rotation:y", deg_to_rad(-100), 2.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	GameState.narrate([
 		"Người kể chuyện|Sợi xích gỉ đứt rời chỉ sau một cú đẩy. Cánh cổng rít lên một tiếng dài.",
 		"Leon|Như thể nó đang đợi mình."])

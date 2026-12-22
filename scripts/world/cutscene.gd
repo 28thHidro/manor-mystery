@@ -132,7 +132,9 @@ func _door_over_shoulder(target: Node3D, open_cb: Callable, with_key: bool, focu
 		var yaw := atan2(to.x, to.z)
 		pl.create_tween().tween_property(pl, "rotation:y", pl.rotation.y + wrapf(yaw - pl.rotation.y, -PI, PI), 0.35)
 		if pl.has_method("_play_anim"):
-			pl._play_anim("lam/pickup", 1.2)
+			# có clip "open" (Mixamo: Opening) thì dùng, chưa có thì đứng yên — không cúi xuống
+			var ap: AnimationPlayer = pl.get("anim") if pl.get("anim") != null else null
+			pl._play_anim("lam/open" if ap and ap.has_animation("lam/open") else "lam/idle", 1.0)
 		if rig:
 			# chọn góc máy thoáng nhất: sau lưng, chếch trái, chếch phải (hành lang hẹp thì quay ngang)
 			var space := pl.get_world_3d().direct_space_state

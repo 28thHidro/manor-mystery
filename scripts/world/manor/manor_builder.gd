@@ -512,7 +512,7 @@ func _room_light(r: Dictionary) -> void:
 func _roof(r: Dictionary) -> void:
 	var rc: Array = r["rect"]
 	var y: float = L.floor_y(r["floor"])
-	var knee := 1.2
+	var knee := 2.0
 	var ridge_h := 4.4
 	var zc: float = (rc[1] + rc[3]) * 0.5
 	var half: float = (rc[3] - rc[1]) * 0.5
@@ -542,7 +542,7 @@ func _roof(r: Dictionary) -> void:
 
 func _exterior() -> void:
 	var x0 := -14.0; var x1 := 14.0; var z0 := -18.0; var z1 := 0.0
-	var top := 9.2 + 1.2
+	var top := 9.2 + 2.0
 	var t := 0.3
 	# bốn mặt tường ngoài, khoét cửa chính + mọi ô cửa sổ
 	var faces := {"s": [], "n": [], "w": [], "e": []}
@@ -579,6 +579,21 @@ func _exterior() -> void:
 		_collide_box(Transform3D(Basis(), Vector3(cx, 1.8, 3.0)), Vector3(0.34, 3.6, 0.34))
 	box(Vector3(-3.0, 0, 0.3), Vector3(3.0, 0.04, 3.3), "marble", false)
 
+func _water_disc(c: Vector3, r: float) -> void:
+	var mi := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = r
+	cy.bottom_radius = r
+	cy.height = 0.01
+	cy.radial_segments = 40
+	mi.mesh = cy
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://scripts/world/manor/water.gdshader")
+	mi.material_override = sm
+	mi.position = c
+	mi.layers = 2
+	add_child(mi)
+
 func _ext_face(k: String, lo: float, hi: float, top: float, cuts: Array, d0: float, d1: float) -> void:
 	var parts := [[lo, 0.0, hi, top]]
 	for c in cuts:
@@ -611,12 +626,7 @@ func _garden() -> void:
 	basin.height = 0.55
 	basin.radial_segments = 24
 	add_mesh(basin, Transform3D(Basis(), Vector3(0, 0.27, 12)), "stone_trim")
-	var water := CylinderMesh.new()
-	water.top_radius = 2.0
-	water.bottom_radius = 2.0
-	water.height = 0.02
-	water.radial_segments = 24
-	add_mesh(water, Transform3D(Basis(), Vector3(0, 0.46, 12)), "water")
+	_water_disc(Vector3(0, 0.555, 12), 2.1)
 	var col := CylinderMesh.new()
 	col.top_radius = 0.25
 	col.bottom_radius = 0.4
@@ -627,6 +637,7 @@ func _garden() -> void:
 	bowl.bottom_radius = 0.3
 	bowl.height = 0.3
 	add_mesh(bowl, Transform3D(Basis(), Vector3(0, 1.85, 12)), "stone_trim")
+	_water_disc(Vector3(0, 2.006, 12), 0.84)
 	_collide_box(Transform3D(Basis(), Vector3(0, 0.5, 12)), Vector3(4.2, 1.0, 4.2))
 	# hàng rào cây xén hai bên đường + sát rào
 	for side: float in [-1.0, 1.0]:
