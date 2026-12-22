@@ -1,0 +1,102 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="1_player"]
+[ext_resource type="Shader" path="res://scripts/vignette.gdshader" id="2_vig"]
+[ext_resource type="Script" path="res://scripts/virtual_joystick.gd" id="3_joy"]
+[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="4_cam"]
+[ext_resource type="Script" path="res://scripts/fps_label.gd" id="5_fps"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="6_hud"]
+[ext_resource type="Script" path="res://scripts/world/vn/vn_house.gd" id="8_dress"]
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 1
+background_color = Color(0.05, 0.07, 0.12, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.42, 0.42, 0.5, 1)
+ambient_light_energy = 0.3
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.12, 0.14, 0.2, 1)
+fog_density = 0.012
+glow_enabled = true
+glow_intensity = 0.7
+glow_strength = 1.1
+glow_bloom = 0.04
+glow_hdr_threshold = 0.9
+adjustment_enabled = true
+adjustment_contrast = 1.1
+adjustment_saturation = 0.82
+
+[sub_resource type="ShaderMaterial" id="VigMat"]
+shader = ExtResource("2_vig")
+shader_parameter/tint = Color(0, 0, 0, 1)
+shader_parameter/strength = 0.75
+shader_parameter/inner = 0.3
+shader_parameter/outer = 0.8
+
+[sub_resource type="SphereShape3D" id="CamProbe"]
+radius = 0.25
+
+[node name="VnHouse" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="Moon" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.47, 0.171, 0, 0.342, 0.94, -0.5, -0.814, 0.296, 0, 20, 0)
+light_color = Color(0.56, 0.64, 0.79, 1)
+light_energy = 0.35
+shadow_enabled = true
+shadow_opacity = 0.8
+shadow_blur = 1.5
+directional_shadow_max_distance = 40.0
+
+[node name="House" type="Node3D" parent="."]
+script = ExtResource("8_dress")
+
+[node name="Player" parent="." instance=ExtResource("1_player")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.05, 3.0)
+
+[node name="CameraRig" type="Node3D" parent="." node_paths=PackedStringArray("target")]
+script = ExtResource("4_cam")
+target = NodePath("../Player")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraRig"]
+transform = Transform3D(1, 0, 0, 0, 0.5735765, 0.8191521, 0, -0.8191521, 0.5735765, 0, 0, 0)
+spring_length = 3.7
+shape = SubResource("CamProbe")
+margin = 0.1
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D"]
+fov = 50.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("6_hud")
+
+[node name="Vignette" type="ColorRect" parent="HUD"]
+material = SubResource("VigMat")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Joystick" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_joy")
+
+[node name="FPS" type="Label" parent="HUD"]
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 60.0
+offset_bottom = 43.0
+theme_override_font_sizes/font_size = 24
+text = "FPS: 0"
+script = ExtResource("5_fps")
+
