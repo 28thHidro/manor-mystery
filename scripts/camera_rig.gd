@@ -3,9 +3,9 @@ extends Node3D
 ## Kéo nửa phải màn hình: ngang = xoay quanh nhân vật, dọc = ngẩng / cúi.
 
 @export var target: CharacterBody3D
-@export var height := 1.85            # điểm nhìn: trên đầu một chút → nhân vật nằm nửa dưới màn hình
-@export var distance := 4.8           # khoảng cách camera sau lưng
-@export var pitch_deg := -20.0        # góc cúi mặc định
+@export var height := 1.6             # điểm nhìn: ngang đầu → nhân vật nằm nửa dưới màn hình
+@export var distance := 3.7           # khoảng cách camera sau lưng
+@export var pitch_deg := -17.0        # góc cúi mặc định
 @export var pitch_min := -42.0
 @export var pitch_max := -6.0
 @export var rotate_speed := 0.006     # độ nhạy xoay ngang (radian mỗi pixel)
@@ -40,6 +40,11 @@ func _process(delta: float) -> void:
 	var k := 1.0 - exp(-rotate_smooth * delta)
 	rotation.y = lerp_angle(rotation.y, _target_yaw, k)
 	arm.rotation.x = lerp_angle(arm.rotation.x, _target_pitch, k)
+
+## Đổi khoảng cách camera mượt (vd: zoom sát khi giới thiệu nhân vật). Truyền -1 để về mặc định.
+func zoom_to(dist: float, time := 0.8) -> void:
+	var d := distance if dist < 0.0 else dist
+	create_tween().tween_property(arm, "spring_length", d, time).set_trans(Tween.TRANS_SINE)
 
 ## Quay camera tới một góc (dùng cho cảnh giới thiệu nhân vật)
 func look_from(yaw: float, pitch: float = INF, instant := false) -> void:

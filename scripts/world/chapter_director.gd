@@ -22,22 +22,24 @@ func _ready() -> void:
 func _intro() -> void:
 	await get_tree().create_timer(0.6).timeout
 	# Camera vòng ra trước mặt Lâm cho cảnh giới thiệu
-	camera_rig.look_from(player.rotation.y, deg_to_rad(-6.0))
+	camera_rig.look_from(player.rotation.y, deg_to_rad(-4.0))
+	camera_rig.zoom_to(2.3)
 	await get_tree().create_timer(0.8).timeout
 	GameState.show_character_card({
 		"name": "Lâm",
 		"subtitle": "Thợ chụp ảnh — 22 tuổi",
 		"target": player,
 		"notes": [
-			{"text": "Chiếc mũ trùm của chị Lan", "anchor": Vector3(0, 1.45, 0), "side": -1},
-			{"text": "Chưa từng tin vào ma quỷ", "anchor": Vector3(0, 1.15, 0), "side": 1},
-			{"text": "Một lá thư không ký tên", "anchor": Vector3(0.25, 0.75, 0.1), "side": 1},
-			{"text": "Mười năm đi tìm người chị mất tích", "anchor": Vector3(-0.2, 0.55, 0), "side": -1},
+			{"text": "Mái tóc rối chưa bao giờ chải gọn", "anchor": Vector3(0.05, 1.66, 0), "side": 1},
+			{"text": "Chưa từng tin vào ma quỷ", "anchor": Vector3(0.05, 1.32, 0.12), "side": 1},
+			{"text": "Chiếc máy ảnh cũ của cha", "anchor": Vector3(0, 0.95, 0.16), "side": 1},
+			{"text": "Mười năm đi tìm người chị mất tích", "anchor": Vector3(-0.16, 1.12, 0.1), "side": -1},
 		],
 	}, _after_intro)
 
 func _after_intro() -> void:
 	camera_rig.look_from(player.rotation.y + PI, deg_to_rad(camera_rig.pitch_deg))
+	camera_rig.zoom_to(-1)
 	GameState.narrate([
 		"Người kể chuyện|Đà Lạt, mùa sương năm 1953.",
 		"Người kể chuyện|Lâm tìm đến biệt thự Lumière, theo một lá thư không ký tên.",

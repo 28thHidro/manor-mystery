@@ -2,14 +2,18 @@ extends CharacterBody3D
 ## Nhân vật: hướng đi tính theo góc camera (giống Identity V),
 ## tự tìm đồ vật gần nhất để tương tác.
 
-@export var speed := 4.0
+@export var walk_speed := 1.7         # đẩy joystick nhẹ: đi bộ
+@export var run_speed := 4.0          # đẩy hết cỡ (hoặc bàn phím): chạy
+@export var run_threshold := 0.72     # đẩy quá mức này thì chuyển sang chạy
 @export var turn_speed := 12.0
 ## Nhuộm tông cho model (giữ texture gốc): trầm, cổ điển hợp Đà Lạt 1953
 @export var outfit_tint := Color(0.62, 0.55, 0.5)
 
-const ANIM_IDLE := "Idle"
-const ANIM_WALK := "Walking_A"
-const ANIM_INTERACT := "Interact"
+const ANIM_LIB := preload("res://assets/models/characters/lam/lam_anims.res")
+const ANIM_IDLE := "lam/idle"
+const ANIM_WALK := "lam/walk"
+const ANIM_RUN := "lam/run"
+const ANIM_INTERACT := "lam/pickup"
 
 @onready var anim: AnimationPlayer = $Model/AnimationPlayer
 
@@ -18,6 +22,8 @@ var _busy_anim := 0.0       # thời gian còn lại của animation tương tá
 
 func _ready() -> void:
 	add_to_group("player")
+	if not anim.has_animation_library("lam"):
+		anim.add_animation_library("lam", ANIM_LIB)
 	_apply_tint($Model)
 	GameState.interact_requested.connect(try_interact)
 
@@ -34,9 +40,12 @@ func _physics_process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		cam_yaw = cam.global_rotation.y
+	var strength := minf(input_dir.length(), 1.0)
 	var direction := Vector3(input_dir.x, 0, input_dir.y).rotated(Vector3.UP, cam_yaw)
-	if direction.length() > 1.0:
+	if direction.length() > 0.01:
 		direction = direction.normalized()
+	var running := strength >= run_threshold
+	var speed := run_speed if running else walk_speed
 
 	_busy_anim = maxf(_busy_anim - delta, 0.0)
 	if direction.length() > 0.01:
@@ -45,7 +54,7 @@ func _physics_process(delta: float) -> void:
 		velocity.z = direction.z * speed
 		var target_angle := atan2(direction.x, direction.z)
 		rotation.y = lerp_angle(rotation.y, target_angle, 1.0 - exp(-turn_speed * delta))
-		_play_anim(ANIM_WALK)
+		_play_anim(ANIM_RUN if running else ANIM_WALK)
 	else:
 		velocity.x = move_toward(velocity.x, 0, speed)
 		velocity.z = move_toward(velocity.z, 0, speed)
@@ -90,8 +99,8 @@ func try_interact() -> void:
 	var p := _focus.focus_position()
 	rotation.y = atan2(p.x - global_position.x, p.z - global_position.z)
 	if anim.has_animation(ANIM_INTERACT):
-		anim.play(ANIM_INTERACT, 0.15)
-		_busy_anim = 0.8
+		anim.play(ANIM_INTERACT, 0.15, 1.6)
+		_busy_anim = 1.4
 	var target := _focus
 	_focus = null
 	GameState.focus_changed.emit(null)
@@ -99,16 +108,20 @@ func try_interact() -> void:
 
 func _play_anim(anim_name: String) -> void:
 	if anim.current_animation != anim_name:
-		anim.play(anim_name, 0.2)
+		anim.play(anim_name, 0.25)
 
 func _apply_tint(n: Node) -> void:
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
 		for i in mi.get_surface_override_material_count():
 			var m := mi.get_active_material(i)
-			if m is StandardMaterial3D:
-				var t := (m as StandardMaterial3D).duplicate() as StandardMaterial3D
+			if m is BaseMaterial3D:
+				var t := (m as BaseMaterial3D).duplicate() as BaseMaterial3D
 				t.albedo_color = t.albedo_color * outfit_tint
+				t.metallic = 0.0                 # model AI hay bị "kim loại" sai → da, vải xám xịt
+				t.metallic_texture = null
+				t.roughness = 0.85
+				t.specular = 0.35
 				mi.set_surface_override_material(i, t)
 	for c in n.get_children():
 		_apply_tint(c)

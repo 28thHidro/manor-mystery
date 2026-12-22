@@ -1114,7 +1114,7 @@ target = NodePath("../Player")
 
 [node name="SpringArm3D" type="SpringArm3D" parent="CameraRig" unique_id=1464675160]
 transform = Transform3D(1, 0, 0, 0, 0.57357645, 0.81915206, 0, -0.81915206, 0.57357645, 0, 0, 0)
-spring_length = 4.8
+spring_length = 3.7
 shape = SubResource("Shape_CamProbe")
 margin = 0.1
 
