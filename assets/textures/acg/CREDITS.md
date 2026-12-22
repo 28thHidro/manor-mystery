@@ -19,3 +19,4 @@ Nguồn: https://ambientcg.com — giấy phép CC0 1.0 (không cần ghi công,
 - WoodFloor007
 - WoodFloor043
 - WoodSiding008
+- PavingStones046, PavingStones119, Bricks097, Bricks060, RoofingTiles001, PaintedPlaster016, Wood049, WoodSiding011 — ambientCG.com, CC0
