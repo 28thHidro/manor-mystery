@@ -8,6 +8,7 @@ signal message_requested(title: String, text: String)
 signal toast_requested(text: String)
 signal interact_requested               # HUD bấm nút tương tác
 signal blocking_changed(blocking: bool)
+signal chase_mode_changed(on: bool)
 signal item_added(item: Dictionary)
 signal flag_changed(flag: String, value: Variant)
 signal narration_requested(lines: Array)          # [[người nói, câu], ...]
@@ -18,6 +19,12 @@ signal character_card_requested(card: Dictionary, on_done: Callable)
 var items: Array[Dictionary] = []
 var flags := {}
 var objective_text := ""
+## Cảnh truy đuổi: bật thì nhân vật chạy, tắt thì chỉ đi bộ (khám phá, phá án)
+var chase_mode := false:
+	set(v):
+		if chase_mode != v:
+			chase_mode = v
+			chase_mode_changed.emit(v)
 var objective_target: Node3D = null
 var ui_blocking := false:               # đang đọc thoại / mở túi đồ thì nhân vật đứng yên
 	set(value):

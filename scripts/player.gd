@@ -2,14 +2,16 @@ extends CharacterBody3D
 ## Nhân vật: hướng đi tính theo góc camera (giống Identity V),
 ## tự tìm đồ vật gần nhất để tương tác.
 
-@export var walk_speed := 1.7         # đẩy joystick nhẹ: đi bộ
-@export var run_speed := 4.0          # đẩy hết cỡ (hoặc bàn phím): chạy
-@export var run_threshold := 0.72     # đẩy quá mức này thì chuyển sang chạy
+@export var walk_speed := 2.2         # đi bộ khi khám phá (mọi mức đẩy joystick)
+@export var walk_anim_speed := 1.4    # tua nhanh animation đi cho khớp tốc độ, chân không bị trượt
+@export var run_speed := 4.3          # chỉ dùng trong cảnh truy đuổi (GameState.chase_mode)
 @export var turn_speed := 12.0
 ## Nhuộm tông cho model (giữ texture gốc): trầm, cổ điển hợp Đà Lạt 1953
 @export var outfit_tint := Color(0.62, 0.55, 0.5)
 
 const ANIM_LIB := preload("res://assets/models/characters/lam/lam_anims.res")
+## Mesh đã tính lại độ mịn bề mặt (Mixamo làm mất, khiến mặt lộ tam giác)
+const SMOOTH_MESH := preload("res://assets/models/characters/lam/lam_mesh_smooth.res")
 const ANIM_IDLE := "lam/idle"
 const ANIM_WALK := "lam/walk"
 const ANIM_RUN := "lam/run"
@@ -24,6 +26,9 @@ func _ready() -> void:
 	add_to_group("player")
 	if not anim.has_animation_library("lam"):
 		anim.add_animation_library("lam", ANIM_LIB)
+	var body := $Model.find_child("unamed", true, false) as MeshInstance3D
+	if body:
+		body.mesh = SMOOTH_MESH
 	_apply_tint($Model)
 	GameState.interact_requested.connect(try_interact)
 
@@ -44,7 +49,7 @@ func _physics_process(delta: float) -> void:
 	var direction := Vector3(input_dir.x, 0, input_dir.y).rotated(Vector3.UP, cam_yaw)
 	if direction.length() > 0.01:
 		direction = direction.normalized()
-	var running := strength >= run_threshold
+	var running := GameState.chase_mode
 	var speed := run_speed if running else walk_speed
 
 	_busy_anim = maxf(_busy_anim - delta, 0.0)
@@ -54,7 +59,10 @@ func _physics_process(delta: float) -> void:
 		velocity.z = direction.z * speed
 		var target_angle := atan2(direction.x, direction.z)
 		rotation.y = lerp_angle(rotation.y, target_angle, 1.0 - exp(-turn_speed * delta))
-		_play_anim(ANIM_RUN if running else ANIM_WALK)
+		if running:
+			_play_anim(ANIM_RUN)
+		else:
+			_play_anim(ANIM_WALK, walk_anim_speed)
 	else:
 		velocity.x = move_toward(velocity.x, 0, speed)
 		velocity.z = move_toward(velocity.z, 0, speed)
@@ -106,9 +114,9 @@ func try_interact() -> void:
 	GameState.focus_changed.emit(null)
 	target.interact(self)
 
-func _play_anim(anim_name: String) -> void:
+func _play_anim(anim_name: String, speed_scale := 1.0) -> void:
 	if anim.current_animation != anim_name:
-		anim.play(anim_name, 0.25)
+		anim.play(anim_name, 0.25, speed_scale)
 
 func _apply_tint(n: Node) -> void:
 	if n is MeshInstance3D:
