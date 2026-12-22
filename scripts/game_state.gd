@@ -17,6 +17,7 @@ signal lockpick_requested(pins: int, on_done: Callable)
 signal character_card_requested(card: Dictionary, on_done: Callable)
 signal story_pages_requested(pages: Array, on_done: Callable)
 signal room_entered(room: Dictionary)
+signal cinematic_changed(on: bool)
 signal dialogue_requested(tree: Dictionary, on_done: Callable, on_line: Callable)
 
 var items: Array[Dictionary] = []
@@ -128,3 +129,76 @@ func update_room(pos: Vector3) -> void:
 	visited_rooms[id] = true
 	if first:
 		room_entered.emit(r)
+
+# ================= Âm thanh =================
+var _sfx_pool: Array[AudioStreamPlayer] = []
+var _amb: AudioStreamPlayer
+var _amb_name := ""
+var cinematic := false
+
+func sfx(name: String, volume_db := 0.0) -> void:
+	var path := "res://assets/audio/%s.ogg" % name
+	if not ResourceLoader.exists(path):
+		return
+	var p: AudioStreamPlayer = null
+	for q in _sfx_pool:
+		if not q.playing:
+			p = q
+			break
+	if p == null:
+		p = AudioStreamPlayer.new()
+		add_child(p)
+		_sfx_pool.append(p)
+	p.stream = load(path)
+	p.volume_db = volume_db
+	p.play()
+
+## Nền âm thanh lặp (chuyển mượt khi đổi trong nhà / ngoài trời)
+func set_ambience(name: String, volume_db := -10.0) -> void:
+	if name == _amb_name:
+		return
+	_amb_name = name
+	var old := _amb
+	if old:
+		var t := create_tween()
+		t.tween_property(old, "volume_db", -40.0, 1.5)
+		t.tween_callback(old.queue_free)
+	if name == "":
+		_amb = null
+		return
+	var st := load("res://assets/audio/%s.ogg" % name) as AudioStreamOggVorbis
+	if st == null:
+		return
+	st.loop = true
+	_amb = AudioStreamPlayer.new()
+	_amb.stream = st
+	_amb.volume_db = -40.0
+	add_child(_amb)
+	_amb.play()
+	create_tween().tween_property(_amb, "volume_db", volume_db, 2.0)
+
+# ================= Cảnh cắt mở khoá =================
+func set_cinematic(on: bool) -> void:
+	cinematic = on
+	cinematic_changed.emit(on)
+
+func play_unlock(target: Node3D, open_cb: Callable, item_id := "", with_key := false, focus := Vector3.INF, view_dir := Vector3.ZERO, is_door := false, angle := 28.0) -> void:
+	var cs := preload("res://scripts/world/cutscene.gd").new()
+	cs.angle_offset = angle
+	add_child(cs)
+	if focus == Vector3.INF:
+		focus = target.global_position + Vector3(0, 0.6, 0)
+	if view_dir == Vector3.ZERO:
+		view_dir = target.global_transform.basis.z
+	cs.run(target, open_cb, item_id, with_key, focus, view_dir, is_door)
+	await cs.finished
+
+## Cảnh cắt mở nắp không có khoá (hộp trà, hộp thư...): bỏ tiếng tra chìa
+func play_reveal(target: Node3D, open_cb: Callable, item_id: String, focus: Vector3) -> void:
+	var cs := preload("res://scripts/world/cutscene.gd").new()
+	cs.skip_lock = true
+	add_child(cs)
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	var view := (pl.global_position - focus) if pl else Vector3.BACK
+	cs.run(target, open_cb, item_id, false, focus, view, false)
+	await cs.finished

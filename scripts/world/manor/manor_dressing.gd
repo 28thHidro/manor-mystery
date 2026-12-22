@@ -679,10 +679,16 @@ func _drawing() -> void:
 	caddy.rotation.y = 0.4
 	add_child(caddy)
 	cbox(Vector3(0, 0.06, 0), Vector3(0.18, 0.12, 0.13), Color(0.45, 0.05, 0.04), caddy)
-	cbox(Vector3(0, 0.125, 0), Vector3(0.19, 0.02, 0.14), Color(0.7, 0.5, 0.18), caddy)
-	pickup("TeaCaddy", Vector3(fx - 0.35, 0.63, -5.55), "key_brass",
+	var clid := Node3D.new()
+	clid.name = "CaddyLid"
+	clid.position = Vector3(0, 0.12, -0.065)     # bản lề ở mép sau
+	caddy.add_child(clid)
+	cbox(Vector3(0, 0.01, 0.07), Vector3(0.19, 0.02, 0.14), Color(0.7, 0.5, 0.18), clid)
+	var tc := pickup("TeaCaddy", Vector3(fx - 0.35, 0.63, -5.55), "key_brass",
 		"Dưới lớp trà ướp sen đã khô quắt là một chiếc chìa đồng. Đầu chìa khắc chữ \"L\".",
 		{"prompt": "Mở hộp trà", "after": ["Leon|Đúng như chị viết. Chìa phòng của chị..."]})
+	tc.reveal = true
+	tc.lid_path = tc.get_path_to(clid)
 	# góc đọc sách cạnh cửa sổ tây
 	prop("Rockingchair_01", Vector3(-13.1, 0, -2.3), 120.0)
 	prop("side_table_01", Vector3(-13.4, 0, -1.2), 0.0)
@@ -1078,14 +1084,43 @@ func _attic() -> void:
 	cab.opened_text = "Bên trong là một tấm ảnh cũ, và một nắm cánh hồng trắng đã khô."
 	cab.focus_offset = Vector3(0, 0.6, 0)
 	cab.marker_height = 0.5
-	var body := mesh_box(Vector3(0, 0.45, 0), Vector3(0.9, 0.9, 0.5), "wood", cab, true)
+	# tủ hoạ cụ nhỏ: thân gỗ, mặt đá, chân tiện, cánh pa-nô có ổ khoá đồng
+	# thân tủ rỗng: hai vách, lưng, đáy (để mở cánh ra thấy được lòng tủ)
+	var body := mesh_box(Vector3(0, 0.5, -0.23), Vector3(0.9, 0.82, 0.04), "walnut", cab, true)
 	body.name = "Body"
+	for sx in [-0.43, 0.43]:
+		mesh_box(Vector3(sx, 0.5, 0), Vector3(0.04, 0.82, 0.5), "walnut", cab)
+	mesh_box(Vector3(0, 0.15, 0), Vector3(0.9, 0.04, 0.5), "walnut", cab)
+	mesh_box(Vector3(0, 0.5, 0), Vector3(0.82, 0.03, 0.44), "walnut", cab)      # ngăn giữa
+	mesh_box(Vector3(0, 0.93, 0), Vector3(0.98, 0.05, 0.56), "walnut", cab)
+	mesh_box(Vector3(0, 0.12, 0), Vector3(0.96, 0.05, 0.54), "walnut", cab)
+	for lx in [-0.42, 0.42]:
+		for lz in [-0.2, 0.2]:
+			mesh_box(Vector3(lx, 0.05, lz), Vector3(0.06, 0.1, 0.06), "walnut", cab)
+	mesh_box(Vector3(0, 0.5, -0.205), Vector3(0.82, 0.74, 0.01), "black", cab)       # lòng tủ tối
+	for k in 3:   # đồ bên trong: lọ màu, cọ, cuộn vải
+		mesh_box(Vector3(-0.25 + k * 0.2, 0.24, 0.0), Vector3(0.08, 0.14, 0.08), "glass_jar", cab)
+	mesh_box(Vector3(0.1, 0.56, -0.05), Vector3(0.5, 0.06, 0.18), "linen", cab)
+	mesh_box(Vector3(-0.15, 0.58, 0.05), Vector3(0.14, 0.01, 0.1), "paper", cab)    # tấm ảnh
 	var lid := Node3D.new()
 	lid.name = "Lid"
-	lid.position = Vector3(-0.45, 0, 0.26)
+	lid.position = Vector3(-0.44, 0, 0.26)
 	cab.add_child(lid)
-	cbox(Vector3(0.45, 0.45, 0), Vector3(0.88, 0.86, 0.03), Color(0.25, 0.15, 0.08), lid)
+	mesh_box(Vector3(0.44, 0.5, 0), Vector3(0.86, 0.74, 0.04), "walnut", lid)
+	mesh_box(Vector3(0.44, 0.5, 0.025), Vector3(0.66, 0.54, 0.015), "painted_wood_dark", lid)
+	mesh_box(Vector3(0.44, 0.5, 0.034), Vector3(0.56, 0.44, 0.01), "walnut", lid)
+	mesh_box(Vector3(0.8, 0.52, 0.035), Vector3(0.07, 0.13, 0.012), "brass", lid)    # tấm ổ khoá
+	mesh_box(Vector3(0.8, 0.53, 0.042), Vector3(0.012, 0.035, 0.004), "black", lid)  # lỗ khoá
+	var knob := MeshInstance3D.new()
+	var ks := SphereMesh.new()
+	ks.radius = 0.025
+	ks.height = 0.05
+	knob.mesh = ks
+	knob.material_override = m("brass")
+	knob.position = Vector3(0.8, 0.43, 0.045)
+	lid.add_child(knob)
 	add_child(cab)
+	candle(Vector3(12.85, AT + 0.96, -12.55), true, 0.7, 3.0)
 	zone(Vector3(2.5, AT + 1, -15.0), Vector3(5, 2, 3), [
 		"Người kể chuyện|Mùi dầu lanh và nhựa thông nồng nặc. Ở cuối gác mái, có ánh nến."], "entered_attic")
 

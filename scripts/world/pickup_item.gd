@@ -11,7 +11,20 @@ func _ready() -> void:
 		prompt = "Nhặt"
 	super._ready()
 
+@export var reveal := false          # true = có cảnh cắt mở nắp (vd hộp trà) trước khi nhặt
+@export var lid_path: NodePath
+
+func _open_lid() -> void:
+	var lid := get_node_or_null(lid_path) as Node3D
+	if lid:
+		lid.create_tween().tween_property(lid, "rotation_degrees:x", -105.0, 0.7).set_trans(Tween.TRANS_BACK)
+
 func interact(_player: Node) -> void:
+	if reveal:
+		enabled = false
+		await GameState.play_reveal(self, _open_lid, item_id, focus_position())
+	else:
+		GameState.sfx("item_get", -4.0)
 	GameState.add_item(item_id)
 	if pickup_text != "":
 		GameState.show_message(ItemDB.get_item(item_id).name, pickup_text)

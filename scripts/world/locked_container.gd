@@ -29,16 +29,22 @@ func interact(_player: Node) -> void:
 		return
 	GameState.start_lockpick(pins, _on_lockpick_done)
 
+func _open_lid() -> void:
+	if lid:
+		var tw := create_tween()
+		tw.tween_property(lid, "rotation_degrees:y", lid.rotation_degrees.y + lid_open_angle, 0.9) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 func _on_lockpick_done(success: bool) -> void:
 	if not success:
 		GameState.narrate(["Leon|Không được... phải thử lại thôi."])
 		return
 	is_open = true
 	enabled = false
-	if lid:
-		var tw := create_tween()
-		tw.tween_property(lid, "rotation_degrees:y", lid.rotation_degrees.y + lid_open_angle, 0.9) \
-			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# cảnh cắt: cận ổ khoá → "cạch" → mở cánh tủ → món đồ bay lên
+	# máy quay đứng phía đối diện bản lề để cánh tủ mở ra không che khung hình
+	var b := global_transform.basis
+	await GameState.play_unlock(self, _open_lid, reward_item, false, focus_position(), b.z + b.x * 0.75, false, 0.0)
 	if opened_text != "":
 		GameState.show_message(title, opened_text)
 	if reward_item != "":

@@ -92,6 +92,8 @@ func _ready() -> void:
 	GameState.dialogue_requested.connect(_on_dialogue)
 	GameState.story_pages_requested.connect(_on_pages)
 	GameState.room_entered.connect(_on_room_entered)
+	GameState.cinematic_changed.connect(_on_cinematic)
+	_build_letterbox()
 
 # ================= Tiện ích dựng giao diện =================
 func _panel_style(alpha := 0.9, margin := 26) -> StyleBoxFlat:
@@ -182,6 +184,39 @@ func _build_map_button() -> void:
 	add_child(map_btn)
 	_place(map_btn, Vector2(1, 0), Vector2(-32 * 4 - 56, 30))
 	map_btn.pressed.connect(_open_map)
+
+var _bars: Array[ColorRect] = []
+
+func _build_letterbox() -> void:
+	for top in [true, false]:
+		var r := ColorRect.new()
+		r.color = Color(0, 0, 0)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.anchor_right = 1.0
+		if top:
+			r.anchor_bottom = 0.0
+		else:
+			r.anchor_top = 1.0
+			r.anchor_bottom = 1.0
+		add_child(r)
+		_bars.append(r)
+	_set_bars(0.0)
+
+func _set_bars(k: float) -> void:
+	var h := get_viewport().get_visible_rect().size.y * 0.12 * k
+	_bars[0].offset_top = 0
+	_bars[0].offset_bottom = h
+	_bars[1].offset_top = -h
+	_bars[1].offset_bottom = 0
+
+func _on_cinematic(on: bool) -> void:
+	# khung phim đen trượt vào/ra, ẩn nút bấm + cần điều khiển trong lúc chiếu
+	create_tween().tween_method(_set_bars, 0.0 if on else 1.0, 1.0 if on else 0.0, 0.45).set_trans(Tween.TRANS_SINE)
+	for n in ["Joystick", "FPS"]:
+		var c := get_node_or_null(n)
+		if c:
+			c.visible = not on
+	_update_buttons()
 
 func _build_room_label() -> void:
 	room_label = _label(30, TEXT)
@@ -362,7 +397,7 @@ func _make_slot(it: Dictionary) -> Control:
 
 # ================= Cập nhật trạng thái =================
 func _update_buttons() -> void:
-	var blocking := msg_panel.visible or inv_panel.visible or lockpick.visible or card.visible or dialogue.visible or pages.visible or map_view.visible
+	var blocking := msg_panel.visible or inv_panel.visible or lockpick.visible or card.visible or dialogue.visible or pages.visible or map_view.visible or GameState.cinematic
 	GameState.ui_blocking = blocking
 	var focus_ok := false
 	var p := get_tree().get_first_node_in_group("player")

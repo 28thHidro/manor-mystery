@@ -46,11 +46,19 @@ func use(name: String) -> void:
 
 func _process(_d: float) -> bool:
 	step += 1
-	# chờ cảnh mở cửa (dùng hẹn giờ thật) xong mới đi tiếp
-	if step == 260 and not hud.card.visible and _wait < 900:
+	# chờ các cảnh dùng hẹn giờ thật (mở cửa, cảnh cắt mở khoá) xong mới đi tiếp
+	var waits := {
+		260: func(): return hud.card.visible,
+		276: func(): return gs().has_item("key_brass") and not gs().cinematic,
+		624: func(): return n("LenaDoor").is_open and not gs().cinematic,
+		680: func(): return n("AtticDoor").is_open and not gs().cinematic,
+	}
+	if waits.has(step) and not waits[step].call() and _wait < 1200:
 		_wait += 1
 		step -= 1
 		return false
+	if waits.has(step):
+		_wait = 0
 	match step:
 		10:
 			check(gs().objective_text == "Xem hộp thư ở cổng", "start objective: mailbox")
@@ -113,6 +121,8 @@ func _process(_d: float) -> bool:
 		272:
 			check(gs().current_room == "drawing", "room tracking: drawing room")
 			use("TeaCaddy")
+		274:
+			check(gs().cinematic and hud._bars[0].offset_bottom >= 0.0, "tea caddy cutscene plays")
 		276:
 			check(gs().has_item("key_brass"), "key from tea caddy")
 			check(gs().objective_text == "Mở phòng của Lena trên lầu 1", "objective: Lena's door")

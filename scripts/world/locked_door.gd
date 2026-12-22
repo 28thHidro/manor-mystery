@@ -47,13 +47,19 @@ func open_door() -> void:
 		return
 	is_open = true
 	enabled = false
+	panel.use_collision = false
+	# cảnh cắt: camera nhìn cánh cửa từ phía Leon đứng → tra chìa / gạt chốt → cửa mở
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	var view := (pl.global_position - focus_position()) if pl else global_transform.basis.z
+	await GameState.play_unlock(self, _swing, "", required_item != "" and lockpick_tool == "", focus_position(), view, true)
 	if consume_item:
 		GameState.remove_item(required_item)
 	if unlock_text != "":
 		GameState.show_message(door_title, unlock_text)
-	panel.use_collision = false
 	if open_flag != "":
 		GameState.set_flag(open_flag, true)
+
+func _swing() -> void:
 	var tw := create_tween()
 	tw.tween_property(self, "rotation_degrees:y", rotation_degrees.y + open_angle, 1.4) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
