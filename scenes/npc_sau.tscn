@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/world/npc.gd" id="1_npc"]
-[ext_resource type="PackedScene" path="res://assets/models/characters/sau/Sau.fbx" id="2_sau"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/sau/sau_model.scn" id="2_sau"]
 [ext_resource type="AnimationLibrary" path="res://assets/models/characters/sau/sau_anims.res" id="3_anims"]
 [ext_resource type="ArrayMesh" path="res://assets/models/characters/sau/sau_mesh_smooth.res" id="4_mesh"]
 
