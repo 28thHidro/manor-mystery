@@ -14,11 +14,11 @@ var dress: Node
 
 func _ready() -> void:
 	dress = get_parent().get_node("Dressing")
+	camera_rig.add_to_group("camera_rig")
 	GameState.flag_changed.connect(_on_flag)
 	martha.talked.connect(_on_martha)
 	_set_martha(false)
 	_set_player_layers(player, 3)
-	GameState.set_ambience("ambience_outdoor")
 	(player as CharacterBody3D).collision_mask = 3     # va cả tường (1) lẫn nội thất (2)
 	martha.get_node("Body").collision_layer = 2
 	_start.call_deferred()
@@ -35,7 +35,7 @@ func _process(_d: float) -> void:
 		if out != _outdoor:
 			_outdoor = out
 			_set_player_layers(player, 3 if out else 1)
-			GameState.set_ambience("ambience_outdoor" if out else "ambience_indoor")
+
 
 func _set_player_layers(nd: Node, l: int) -> void:
 	if nd is VisualInstance3D:

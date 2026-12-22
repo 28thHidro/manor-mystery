@@ -24,7 +24,7 @@ func interact(_player: Node) -> void:
 		enabled = false
 		await GameState.play_reveal(self, _open_lid, item_id, focus_position())
 	else:
-		GameState.sfx("item_get", -4.0)
+		GameState.sfx("item_get", -8.0)
 	GameState.add_item(item_id)
 	if pickup_text != "":
 		GameState.show_message(ItemDB.get_item(item_id).name, pickup_text)

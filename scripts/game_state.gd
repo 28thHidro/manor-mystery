@@ -231,3 +231,11 @@ func play_reveal(target: Node3D, open_cb: Callable, item_id: String, focus: Vect
 	var view := (pl.global_position - focus) if pl else Vector3.BACK
 	cs.run(target, open_cb, item_id, false, focus, view, false)
 	await cs.finished
+
+## Cảnh cắt mở cửa: máy quay cùng phía Leon, nhìn chếch vào cánh cửa
+func play_door(target: Node3D, open_cb: Callable, center: Vector3, toward_player: Vector3, along_door: Vector3, with_key: bool) -> void:
+	var cs := preload("res://scripts/world/cutscene.gd").new()
+	cs.door_along = along_door
+	add_child(cs)
+	cs.run(target, open_cb, "", with_key, center, toward_player, true)
+	await cs.finished

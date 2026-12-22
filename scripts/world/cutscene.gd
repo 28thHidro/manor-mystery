@@ -6,6 +6,7 @@ extends Node
 signal finished
 
 var skip_lock := false
+var door_along := Vector3.ZERO   # hướng dọc cánh cửa (bản lề → mép mở)
 var angle_offset := 28.0     # độ lệch góc máy so với hướng nhìn chính diện
 
 func run(target: Node3D, open_cb: Callable, item_id: String, with_key: bool, focus: Vector3, view_dir: Vector3, is_door: bool) -> void:
@@ -13,22 +14,47 @@ func run(target: Node3D, open_cb: Callable, item_id: String, with_key: bool, foc
 	GameState.set_cinematic(true)
 	var vp := target.get_viewport()
 	var prev_cam := vp.get_camera_3d()
+	if is_door:
+		await _door_over_shoulder(target, open_cb, with_key, focus)
+		GameState.set_cinematic(false)
+		finished.emit()
+		queue_free()
+		return
 	# --- máy quay cận: hơi chếch một bên, hơi cao, từ từ tiến lại
 	var dir := Vector3(view_dir.x, 0, view_dir.z).normalized()
 	if dir.length() < 0.1:
 		dir = Vector3.BACK
 	dir = dir.rotated(Vector3.UP, deg_to_rad(angle_offset))
-	var dist := 2.6 if is_door else 2.1
+	var dist := 2.4 if is_door else 2.1
 	var cam := Camera3D.new()
-	cam.fov = 42.0
+	cam.fov = 48.0 if is_door else 42.0
 	cam.near = 0.03
 	tree.root.add_child(cam)
 	var start := focus + dir * dist + Vector3(0, 0.6 if not is_door else 0.25, 0)
+	var space := target.get_world_3d().direct_space_state
+	if is_door:
+		# thử vài góc máy (chính diện, chếch dọc hành lang) → chọn góc thoáng nhất
+		var flat := Vector3(view_dir.x, 0, view_dir.z).normalized()
+		var al := door_along.normalized()
+		var best_len := -1.0
+		for c in [flat * 2.3 + al * 0.9, flat * 1.5 + al * 2.2, flat * 1.5 - al * 1.8, flat * 1.1 + al * 1.4]:
+			var cand: Vector3 = focus + c + Vector3(0, 0.35, 0)
+			var q := PhysicsRayQueryParameters3D.create(focus, cand, 1)
+			var hit := space.intersect_ray(q)
+			var clear: float = (focus.distance_to(hit["position"]) - 0.3) if not hit.is_empty() else focus.distance_to(cand)
+			if clear > best_len:
+				best_len = clear
+				start = focus + (cand - focus).normalized() * clear
+	else:
+		var q2 := PhysicsRayQueryParameters3D.create(focus, start, 1)
+		var hit2 := space.intersect_ray(q2)
+		if not hit2.is_empty():
+			start = focus.lerp(hit2["position"], 0.85)
 	cam.global_position = start
 	cam.look_at(focus + Vector3(0, 0.05, 0), Vector3.UP)
 	cam.current = true
 	var dolly := cam.create_tween()
-	dolly.tween_property(cam, "global_position", focus + dir * (dist * 0.75) + Vector3(0, 0.45 if not is_door else 0.2, 0), 3.4) \
+	dolly.tween_property(cam, "global_position", focus.lerp(start, 0.8), 3.4) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	# ánh sáng nhỏ soi ổ khoá cho rõ
 	var key_light := OmniLight3D.new()
@@ -41,17 +67,17 @@ func run(target: Node3D, open_cb: Callable, item_id: String, with_key: bool, foc
 	# --- 1) tra chìa / gạt chốt
 	await tree.create_timer(0.35).timeout
 	if not skip_lock:
-		GameState.sfx("key_turn" if with_key else "lock_jiggle")
-		await tree.create_timer(0.85 if with_key else 1.2).timeout
-		# --- 2) "cạch": ổ khoá bật, camera giật nhẹ
-		GameState.sfx("lock_click")
+		await tree.create_timer(0.5).timeout
+		# --- 2) "cạch": một tiếng duy nhất (chìa xoay hoặc chốt bật), camera giật nhẹ
+		GameState.sfx("key_turn" if with_key else "lock_click", -2.0)
 	var shake := cam.create_tween()
 	for i in 4:
 		shake.tween_property(cam, "h_offset", 0.012 * (1 if i % 2 == 0 else -1), 0.04)
 	shake.tween_property(cam, "h_offset", 0.0, 0.05)
 	await tree.create_timer(0.35).timeout
 	# --- 3) mở cửa / mở nắp
-	GameState.sfx("door_open" if is_door else ("paper" if skip_lock else "chest_open"))
+	if not skip_lock:
+		GameState.sfx("door_open" if is_door else "chest_open", -4.0)
 	if open_cb.is_valid():
 		open_cb.call()
 	await tree.create_timer(0.9).timeout
@@ -74,7 +100,7 @@ func run(target: Node3D, open_cb: Callable, item_id: String, with_key: bool, foc
 		glow.omni_range = 1.5
 		glow.light_energy = 0.0
 		spr.add_child(glow)
-		GameState.sfx("item_get")
+		GameState.sfx("item_get", -6.0)
 		var tw := spr.create_tween().set_parallel(true)
 		tw.tween_property(spr, "modulate", Color(1.6, 1.5, 1.2, 1), 0.5)
 		tw.tween_property(spr, "global_position", focus + Vector3(0, 0.16, 0) + dir * 0.55, 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -94,3 +120,43 @@ func run(target: Node3D, open_cb: Callable, item_id: String, with_key: bool, foc
 	GameState.set_cinematic(false)
 	finished.emit()
 	queue_free()
+
+
+## Cảnh mở cửa: Leon quay về phía cửa, máy quay kéo sát sau vai (như Identity V)
+func _door_over_shoulder(target: Node3D, open_cb: Callable, with_key: bool, focus: Vector3) -> void:
+	var tree := target.get_tree()
+	var pl := tree.get_first_node_in_group("player") as Node3D
+	var rig := tree.get_first_node_in_group("camera_rig")
+	if pl:
+		var to := focus - pl.global_position
+		var yaw := atan2(to.x, to.z)
+		pl.create_tween().tween_property(pl, "rotation:y", pl.rotation.y + wrapf(yaw - pl.rotation.y, -PI, PI), 0.35)
+		if pl.has_method("_play_anim"):
+			pl._play_anim("lam/pickup", 1.2)
+		if rig:
+			# chọn góc máy thoáng nhất: sau lưng, chếch trái, chếch phải (hành lang hẹp thì quay ngang)
+			var space := pl.get_world_3d().direct_space_state
+			var head := pl.global_position + Vector3(0, 1.5, 0)
+			var best_yaw := yaw + PI
+			var best_len := -1.0
+			for off in [0.35, -0.35, 1.1, -1.1, 1.45, -1.45]:
+				var cy: float = yaw + PI + off
+				var back := Vector3(sin(cy), 0.35, cos(cy)).normalized() * 3.0
+				var q := PhysicsRayQueryParameters3D.create(head, head + back, 1)
+				q.exclude = [pl.get_rid()]
+				var hit := space.intersect_ray(q)
+				var clear := head.distance_to(hit["position"]) if not hit.is_empty() else 3.0
+				if clear > best_len + 0.25:
+					best_len = clear
+					best_yaw = cy
+			rig.look_from(best_yaw, deg_to_rad(-12.0))
+			rig.zoom_to(clampf(best_len - 0.3, 1.4, 2.6))
+	await tree.create_timer(0.7).timeout
+	GameState.sfx("key_turn" if with_key else "lock_click", -2.0)
+	await tree.create_timer(0.5).timeout
+	GameState.sfx("door_open", -4.0)
+	if open_cb.is_valid():
+		open_cb.call()
+	await tree.create_timer(1.7).timeout
+	if rig:
+		rig.zoom_to(-1)

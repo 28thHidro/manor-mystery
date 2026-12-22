@@ -9,7 +9,6 @@ extends Interactable
 @export var remove_after := false               # đọc xong thì biến mất khỏi thế giới
 
 func interact(_player: Node) -> void:
-	GameState.sfx("paper", -6.0)
 	GameState.show_message(title, text)
 	if give_item != "":
 		GameState.add_item(give_item)

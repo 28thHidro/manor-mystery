@@ -50,8 +50,18 @@ func open_door() -> void:
 	panel.use_collision = false
 	# cảnh cắt: camera nhìn cánh cửa từ phía Leon đứng → tra chìa / gạt chốt → cửa mở
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
-	var view := (pl.global_position - focus_position()) if pl else global_transform.basis.z
-	await GameState.play_unlock(self, _swing, "", required_item != "" and lockpick_tool == "", focus_position(), view, true)
+	# cánh cửa luôn mở ra phía xa Leon (đẩy vào trong phòng)
+	var nrm := global_transform.basis.z
+	var center := global_position + global_transform.basis.x * (panel.size.x * 0.5) + Vector3(0, 1.2, 0)
+	var player_side := 1.0
+	if pl:
+		player_side = signf(nrm.dot(pl.global_position - center))
+		if player_side == 0.0:
+			player_side = 1.0
+	_swing_angle = absf(open_angle) * player_side
+	# máy quay đứng cùng phía với Leon, chếch về phía mép mở của cánh cửa
+	var view := nrm * player_side
+	await GameState.play_door(self, _swing, center, view, global_transform.basis.x, required_item != "" and lockpick_tool == "")
 	if consume_item:
 		GameState.remove_item(required_item)
 	if unlock_text != "":
@@ -59,7 +69,9 @@ func open_door() -> void:
 	if open_flag != "":
 		GameState.set_flag(open_flag, true)
 
+var _swing_angle := 100.0
+
 func _swing() -> void:
 	var tw := create_tween()
-	tw.tween_property(self, "rotation_degrees:y", rotation_degrees.y + open_angle, 1.4) \
+	tw.tween_property(self, "rotation_degrees:y", rotation_degrees.y + _swing_angle, 1.6) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

@@ -52,6 +52,7 @@ func _make_marker() -> void:
 func _process(delta: float) -> void:
 	if _marker == null or not enabled:
 		return
+	_marker.visible = not GameState.cinematic      # ẩn đốm sáng trong lúc chiếu cảnh cắt
 	_t += delta
 	var base := focus_position()
 	_marker.global_position = base + Vector3(0, marker_height + sin(_t * 2.2) * 0.05, 0)
