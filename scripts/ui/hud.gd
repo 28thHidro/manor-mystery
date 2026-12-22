@@ -7,6 +7,7 @@ const TouchButton := preload("res://scripts/ui/touch_button.gd")
 const ObjectiveMarker := preload("res://scripts/ui/objective_marker.gd")
 const Lockpick := preload("res://scripts/ui/lockpick.gd")
 const CharacterCard := preload("res://scripts/ui/character_card.gd")
+const Dialogue := preload("res://scripts/ui/dialogue.gd")
 
 const ACCENT := Color(1.0, 0.82, 0.55)
 const TEXT := Color(0.94, 0.9, 0.84)
@@ -51,6 +52,7 @@ var _slots: Array = []        # [[Control, item], ...]
 
 var lockpick: Control
 var card: Control
+var dialogue: Control
 
 func _ready() -> void:
 	_build_objective()
@@ -64,6 +66,8 @@ func _ready() -> void:
 	add_child(lockpick)
 	card = CharacterCard.new()
 	add_child(card)
+	dialogue = Dialogue.new()
+	add_child(dialogue)
 	GameState.focus_changed.connect(func(_t): _update_buttons())
 	GameState.message_requested.connect(_on_message)
 	GameState.item_added.connect(_on_item_added)
@@ -72,6 +76,7 @@ func _ready() -> void:
 	GameState.objective_changed.connect(_on_objective)
 	GameState.lockpick_requested.connect(_on_lockpick)
 	GameState.character_card_requested.connect(_on_card)
+	GameState.dialogue_requested.connect(_on_dialogue)
 
 # ================= Tiện ích dựng giao diện =================
 func _panel_style(alpha := 0.9, margin := 26) -> StyleBoxFlat:
@@ -303,7 +308,7 @@ func _make_slot(it: Dictionary) -> Control:
 
 # ================= Cập nhật trạng thái =================
 func _update_buttons() -> void:
-	var blocking := msg_panel.visible or inv_panel.visible or lockpick.visible or card.visible
+	var blocking := msg_panel.visible or inv_panel.visible or lockpick.visible or card.visible or dialogue.visible
 	GameState.ui_blocking = blocking
 	var focus_ok := false
 	var p := get_tree().get_first_node_in_group("player")
@@ -461,9 +466,21 @@ func _on_card(data: Dictionary, on_done: Callable) -> void:
 	if on_done.is_valid():
 		on_done.call()
 
+func _on_dialogue(tree: Dictionary, on_done: Callable, on_line: Callable) -> void:
+	if on_line.is_valid():
+		dialogue.line_shown.connect(on_line)
+	dialogue.open(tree)
+	_update_buttons()
+	await dialogue.finished
+	if on_line.is_valid() and dialogue.line_shown.is_connected(on_line):
+		dialogue.line_shown.disconnect(on_line)
+	_update_buttons()
+	if on_done.is_valid():
+		on_done.call()
+
 # ================= Chạm / phím =================
 func _input(event: InputEvent) -> void:
-	if lockpick.visible or card.visible:
+	if lockpick.visible or card.visible or dialogue.visible:
 		return     # hai lớp phủ này tự xử lý chạm
 	var tap: bool = event is InputEventScreenTouch and event.pressed
 	var key: bool = event.is_action_pressed("interact") or event.is_action_pressed("ui_accept")

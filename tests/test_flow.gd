@@ -65,16 +65,50 @@ func _process(_d: float) -> bool:
 			check(gs().has_item("key_brass"), "key in bag")
 			check(hud.pickup_name.text == "Chìa khoá đồng" or hud._pickup_queue.any(func(i): return i.id == "key_brass"), "pickup popup shows/queues key")
 			check(hud.pickup_icon.texture != null, "pickup popup has icon")
-			check(gs().objective_text == "Mở cánh cửa gỗ sồi", "objective: open door")
+			check(gs().objective_text == "Nói chuyện với bà quản gia", "objective: talk to Bà Sáu")
+			check(room.get_node("BaSau").visible, "Bà Sáu appears")
+			check(not room.get_node("Door").enabled, "door waits until we talk")
 			close_messages()
 			hud._open_inventory()
 		158:
 			check(hud._slots.size() == 2, "inventory has 2 slots")
 			hud._close_inventory()
-			goto(Vector3(0, 0.05, -1.8))
-		166:
+			goto(Vector3(1.3, 0.05, -0.9))
+		162:
+			check(hud.action_btn.visible and hud.action_btn.text == "Nói chuyện", "button 'Nói chuyện' near Bà Sáu")
 			player.try_interact()
-		168:
+		200:
+			check(hud.card.visible, "Bà Sáu character card")
+			hud.card._ready_to_close = true
+			hud.card.visible = false
+			hud.card.closed.emit()
+		204:
+			var dl = hud.dialogue
+			check(dl.visible and gs().ui_blocking, "dialogue open + blocking")
+			check(room.get_node("BaSau").anim.current_animation == "sau/look", "Bà Sáu acts the line")
+			dl.advance()       # hiện hết chữ
+			check(dl._choice_btns.size() == 3, "3 choices (letter read)")
+			dl.choose(0)       # nói thật: em trai của Lan
+			check(float(gs().get_flag("sau_trust", 0)) == 1.0, "trust +1")
+			for i in 6:
+				if dl._node.has("choices"): break
+				dl.advance(); dl.advance()
+			dl.advance()       # hiện hết câu hỏi để các lựa chọn xuất hiện
+			check(dl._node.has("choices") and dl._choice_btns.size() == 2, "second question")
+			dl.choose(1)
+			check(dl._node.get("text", "").begins_with("Cô ấy hay ngồi"), "trusted answer branch")
+			for i in 10:
+				if not dl.visible: break
+				dl.advance(); dl.advance()
+		208:
+			check(not hud.dialogue.visible and not gs().ui_blocking, "dialogue closed")
+			check(gs().get_flag("talked_sau") and gs().get_flag("sau_told_studio"), "talk flags set")
+			check(gs().objective_text == "Mở cánh cửa gỗ sồi", "objective: open door")
+			check(room.get_node("Door").enabled, "door usable again")
+			goto(Vector3(0, 0.05, -1.8))
+		236:
+			player.try_interact()
+		240:
 			check(room.get_node("Door").is_open, "door opened with key")
 			check(gs().objective_text == "Xem xét xưởng vẽ", "objective: studio")
 			close_messages()

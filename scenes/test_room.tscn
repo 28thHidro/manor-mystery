@@ -30,6 +30,7 @@
 [ext_resource type="Texture2D" path="res://assets/textures/wall_manor_normal.png" id="24_wn"]
 [ext_resource type="Texture2D" path="res://assets/textures/carpet_red_albedo.png" id="25_ca"]
 [ext_resource type="Texture2D" path="res://assets/textures/wood_dark_albedo.png" id="26_wd"]
+[ext_resource type="PackedScene" path="res://scenes/npc_sau.tscn" id="27_sau"]
 
 [sub_resource type="Environment" id="Environment_503t6"]
 background_mode = 1
@@ -1121,7 +1122,10 @@ margin = 0.1
 [node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D" unique_id=598547501]
 fov = 50.0
 
-[node name="Director" type="Node" parent="." node_paths=PackedStringArray("player", "camera_rig", "letter", "key", "door", "portrait", "hairpin", "cabinet")]
+[node name="BaSau" parent="." instance=ExtResource("27_sau")]
+transform = Transform3D(0.94, 0, 0.34, 0, 1, 0, -0.34, 0, 0.94, 1.75, 0, -2.0)
+
+[node name="Director" type="Node" parent="." node_paths=PackedStringArray("player", "camera_rig", "letter", "key", "door", "portrait", "hairpin", "cabinet", "sau")]
 script = ExtResource("17_dir")
 player = NodePath("../Player")
 camera_rig = NodePath("../CameraRig")
@@ -1131,3 +1135,4 @@ door = NodePath("../Door")
 portrait = NodePath("../Props/Portrait")
 hairpin = NodePath("../Props/Hairpin")
 cabinet = NodePath("../Props/Cabinet")
+sau = NodePath("../BaSau")

@@ -15,6 +15,7 @@ signal narration_requested(lines: Array)          # [[người nói, câu], ...]
 signal objective_changed(text: String, target: Node3D)
 signal lockpick_requested(pins: int, on_done: Callable)
 signal character_card_requested(card: Dictionary, on_done: Callable)
+signal dialogue_requested(tree: Dictionary, on_done: Callable, on_line: Callable)
 
 var items: Array[Dictionary] = []
 var flags := {}
@@ -100,3 +101,8 @@ func start_lockpick(pins: int, on_done: Callable) -> void:
 
 func show_character_card(card: Dictionary, on_done: Callable = Callable()) -> void:
 	character_card_requested.emit(card, on_done)
+
+## Hội thoại có lựa chọn (xem scripts/ui/dialogue.gd để biết cách viết kịch bản).
+## on_line(node) được gọi mỗi khi một câu hiện ra — dùng để NPC diễn animation.
+func start_dialogue(tree: Dictionary, on_done: Callable = Callable(), on_line: Callable = Callable()) -> void:
+	dialogue_requested.emit(tree, on_done, on_line)
