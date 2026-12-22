@@ -104,6 +104,12 @@ func _process(_d: float) -> bool:
 			check(gs().get_flag("martha_told_attic"), "trusted branch told about attic")
 			check(gs().objective_text == "Tìm hộp trà trong phòng khách", "objective: tea caddy")
 			goto(Vector3(-8.6, 0.05, -2.6))
+		270:
+			# đứng trong phòng nhạc ngay dưới bức chân dung: không được chạm tới nó
+			goto(Vector3(9.4, 4.65, -7.8))
+		271:
+			check(player._focus == null or player._focus.name != "Portrait", "no interacting through the ceiling")
+			goto(Vector3(-8.6, 0.05, -2.6))
 		272:
 			check(gs().current_room == "drawing", "room tracking: drawing room")
 			use("TeaCaddy")
@@ -148,8 +154,10 @@ func _process(_d: float) -> bool:
 			check(hud.map_view.visible and gs().ui_blocking, "map opens and blocks")
 			check(gs().visited_rooms.has("foyer") and gs().visited_rooms.has("drawing"), "map remembers visited rooms")
 			hud.map_view.close()
+			goto(Vector3(8.6, 9.25, -9.0))
+		686:
 			use("Portrait")
-		688:
+		690:
 			check(gs().get_flag("saw_portrait"), "portrait seen")
 			close_messages()
 		1300:

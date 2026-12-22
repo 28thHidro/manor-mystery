@@ -93,12 +93,31 @@ func _update_focus() -> void:
 			continue
 		var p := it.focus_position()
 		var d := me.distance_to(Vector2(p.x, p.z))
-		if d < it.interact_range and d < best_d:
-			best = it
-			best_d = d
+		if d >= it.interact_range or d >= best_d:
+			continue
+		# phải cùng tầng: đồ vật nằm trong khoảng từ dưới chân tới quá đầu một chút
+		var dy := p.y - global_position.y
+		if dy < -0.8 or dy > 2.6:
+			continue
+		# và nhìn thấy được (không tương tác xuyên tường / sàn)
+		if not _can_see(it, p):
+			continue
+		best = it
+		best_d = d
 	if best != _focus:
 		_focus = best
 		GameState.focus_changed.emit(_focus)
+
+func _can_see(it: Interactable, p: Vector3) -> bool:
+	var from := global_position + Vector3(0, 1.3, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, p, 1)   # chỉ tường, sàn, cửa (lớp 1)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return true
+	# va vào chính món đồ đó (vd cánh cửa) thì vẫn tính là thấy
+	var col: Object = hit.get("collider")
+	return col is Node and (it.is_ancestor_of(col) or col == it)
 
 func try_interact() -> void:
 	if GameState.ui_blocking or _focus == null or not is_instance_valid(_focus):

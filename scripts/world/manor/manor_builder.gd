@@ -141,11 +141,11 @@ func mat(name: String) -> Material:
 			m.roughness = 0.35
 		"glass":
 			m.uv1_triplanar = false
-			m.albedo_color = Color(0.25, 0.32, 0.45)
-			m.emission_enabled = true
-			m.emission = Color(0.3, 0.4, 0.6)
-			m.emission_energy_multiplier = 0.55
-			m.roughness = 0.1
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.albedo_color = Color(0.55, 0.65, 0.75, 0.12)
+			m.roughness = 0.05
+			m.metallic_specular = 0.9
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"glass_warm":
 			m.uv1_triplanar = false
 			m.albedo_color = Color(0.4, 0.3, 0.15)
@@ -368,23 +368,46 @@ func _room_walls(r: Dictionary) -> void:
 			if o[0] == k:
 				holes.append([float(o[1]), float(o[2]), h + 1.0])
 		holes.sort_custom(func(p, q): return p[0] < q[0])
-		var cur := lo
+		var cut := []    # [từ, đáy, đến, đỉnh] trong mặt phẳng tường
 		for hl in holes:
-			_wall_piece(along_x, line, n, cur, hl[0], y0, y0 + h, wm)
+			cut.append([hl[0], y0 - 1.0, hl[1], y0 + minf(hl[2], h + 1.0)])
 			if hl[2] < h:
-				_wall_piece(along_x, line, n, hl[0], hl[1], y0 + hl[2], y0 + h, wm)   # lanh tô
 				_door_frame(along_x, line, n, hl[0], hl[1], y0, hl[2])
-			cur = hl[1]
-		_wall_piece(along_x, line, n, cur, hi, y0, y0 + h, wm)
+		cut.append_array(_window_cuts(r, k))
+		var parts := [[lo, y0, hi, y0 + h]]
+		for c in cut:
+			var nxt := []
+			for pp in parts:
+				nxt.append_array(_sub_rect(pp, c))
+			parts = nxt
+		for pp in parts:
+			_wall_piece(along_x, line, n, pp[0], pp[2], pp[1], pp[3], wm)
 		# phào trần + chân tường bằng gỗ (chi tiết nhỏ cho đỡ trống)
 		if wm != "cellar" and wm != "planks_wall" and not r.get("detailed", false):
-			cur = lo
+			var cur := lo
 			for hl in holes:
 				_trim(along_x, line, n, cur, hl[0], y0, 0.14, 0.03)
 				cur = hl[1]
 			_trim(along_x, line, n, cur, hi, y0, 0.14, 0.03)
 			if not r.get("roof", false):
 				_trim(along_x, line, n, lo, hi, y0 + h - 0.32, 0.16, 0.06)
+
+const WIN_W := 1.3
+const WIN_H := 2.2
+
+func _win_rows(r: Dictionary) -> Array:
+	var y: float = L.floor_y(r["floor"])
+	return [y + 1.1, y + 5.6] if r.get("h", 4.6) > 6.0 else [y + 1.1]
+
+## Ô cửa sổ thật (khoét xuyên tường) của phòng r trên cạnh k: [từ, đáy, đến, đỉnh]
+func _window_cuts(r: Dictionary, k: String) -> Array:
+	var out := []
+	for w in L.WINDOWS:
+		if w[2] != r["id"] or w[1] != k:
+			continue
+		for sill in _win_rows(r):
+			out.append([w[3] - WIN_W * 0.5, sill, w[3] + WIN_W * 0.5, sill + WIN_H])
+	return out
 
 func _wall_piece(along_x: bool, line: float, n: Vector2, a: float, b: float, y0: float, y1: float, m: String) -> void:
 	if b - a < 0.01 or y1 - y0 < 0.01:
@@ -521,13 +544,21 @@ func _exterior() -> void:
 	var x0 := -14.0; var x1 := 14.0; var z0 := -18.0; var z1 := 0.0
 	var top := 9.2 + 1.2
 	var t := 0.3
-	# mặt tiền (nam) có lỗ cửa chính
-	box(Vector3(x0 - t, 0, z1), Vector3(-1.0, top, z1 + t), "stone_ext")
-	box(Vector3(1.0, 0, z1), Vector3(x1 + t, top, z1 + t), "stone_ext")
-	box(Vector3(-1.0, 3.2, z1), Vector3(1.0, top, z1 + t), "stone_ext")
-	box(Vector3(x0 - t, 0, z0 - t), Vector3(x1 + t, top, z0), "stone_ext")
-	box(Vector3(x0 - t, 0, z0), Vector3(x0, top, z1), "stone_ext")
-	box(Vector3(x1, 0, z0), Vector3(x1 + t, top, z1), "stone_ext")
+	# bốn mặt tường ngoài, khoét cửa chính + mọi ô cửa sổ
+	var faces := {"s": [], "n": [], "w": [], "e": []}
+	faces["s"].append([-1.0, -1.0, 1.0, 3.2])
+	for r in L.ROOMS:
+		if r.get("outdoor", false):
+			continue
+		var rc: Array = r["rect"]
+		var on := {"s": absf(rc[3] - z1) < 0.01, "n": absf(rc[1] - z0) < 0.01, "w": absf(rc[0] - x0) < 0.01, "e": absf(rc[2] - x1) < 0.01}
+		for k in faces:
+			if on[k]:
+				faces[k].append_array(_window_cuts(r, k))
+	_ext_face("s", x0 - t, x1 + t, top, faces["s"], z1, z1 + t)
+	_ext_face("n", x0 - t, x1 + t, top, faces["n"], z0 - t, z0)
+	_ext_face("w", z0, z1, top, faces["w"], x0 - t, x0)
+	_ext_face("e", z0, z1, top, faces["e"], x1, x1 + t)
 	# gờ phân tầng + gờ mái
 	for yy: float in [4.45, 9.05]:
 		box(Vector3(x0 - 0.45, yy, z1 + 0.05), Vector3(x1 + 0.45, yy + 0.22, z1 + 0.5), "stone_ext", false)
@@ -547,6 +578,19 @@ func _exterior() -> void:
 		box(Vector3(cx - 0.25, 0, 2.75), Vector3(cx + 0.25, 0.25, 3.25), "stone_trim")
 		_collide_box(Transform3D(Basis(), Vector3(cx, 1.8, 3.0)), Vector3(0.34, 3.6, 0.34))
 	box(Vector3(-3.0, 0, 0.3), Vector3(3.0, 0.04, 3.3), "marble", false)
+
+func _ext_face(k: String, lo: float, hi: float, top: float, cuts: Array, d0: float, d1: float) -> void:
+	var parts := [[lo, 0.0, hi, top]]
+	for c in cuts:
+		var nxt := []
+		for pp in parts:
+			nxt.append_array(_sub_rect(pp, c))
+		parts = nxt
+	for pp in parts:
+		if k == "s" or k == "n":
+			box(Vector3(pp[0], pp[1], d0), Vector3(pp[2], pp[3], d1), "stone_ext")
+		else:
+			box(Vector3(d0, pp[1], pp[0]), Vector3(d1, pp[3], pp[2]), "stone_ext")
 
 func _garden() -> void:
 	# nền cỏ + đường sỏi
@@ -723,20 +767,21 @@ func _window(w: Array) -> void:
 	var along_x := absf(e[1].x - e[0].x) > 0.01
 	var line: float = e[0].y if along_x else e[0].x
 	var c: float = w[3]
-	var rows := [y + 1.0]
-	if room.get("h", 4.6) > 6.0:
-		rows.append(y + 5.6)    # sảnh 2 tầng: thêm hàng cửa sổ trên cao
+	var rows := _win_rows(room)
 	var curtain := "curtain_red" if room.get("wall", "") in ["red", "cream"] else "curtain_green"
 	var room_group := _group
 	for sill: float in rows:
-		var ww := 1.3
-		var wh := 2.2
+		var ww := WIN_W
+		var wh := WIN_H
 		for inside: bool in [true, false]:
 			_group = room_group
 			var face := line + (n.y if along_x else n.x) * (T + 0.005) if inside else line - (n.y if along_x else n.x) * 0.31
 			var sgn := (n.y if along_x else n.x) * (1.0 if inside else -1.0)
-			var glass_m := "glass" if inside else ("glass_warm" if room["id"] in ["lena_room", "music", "drawing"] else "glass")
-			_panel(along_x, face, sgn, c, sill, ww, wh, 0.02, glass_m)
+			if inside:
+				# một tấm kính trong suốt giữa bề dày tường → nhìn xuyên ra ngoài được
+				_group = "glass"
+				_panel(along_x, line - (n.y if along_x else n.x) * 0.16, 1.0, c, sill, ww, wh, 0.01, "glass")
+				_group = room_group
 			# khung + song cửa
 			for fx: float in [-ww * 0.5, 0.0, ww * 0.5]:
 				_panel(along_x, face, sgn, c + fx, sill - 0.04, 0.07, wh + 0.08, 0.06, "wood")

@@ -205,7 +205,11 @@ func _on_flag(flag: String, _v: Variant) -> void:
 			GameState.narrate(["Người kể chuyện|Ổ khoá bật ra. Từ trên gác, một luồng khí lạnh trườn xuống cầu thang."])
 			GameState.set_objective("Lên gác mái", n("Portrait"))
 		"saw_portrait":
-			_ending()
+			# chốt chặn: chỉ kết thúc khi thật sự đã lên gác mái
+			if GameState.get_flag("attic_open") and player.global_position.y > L.floor_y("attic") - 0.5:
+				_ending()
+			else:
+				GameState.flags.erase("saw_portrait")
 
 func _ending() -> void:
 	GameState.set_objective("", null)
