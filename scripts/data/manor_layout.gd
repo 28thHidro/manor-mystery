@@ -41,7 +41,7 @@ const ROOMS := [
 	{"id": "gallery", "name": "Hành lang tranh", "floor": "first", "rect": [-14, -13, 14, -10.5],
 		"wall": "red", "floor_mat": "parquet", "open": [["s", -4, 4]], "light": [Color(1, 0.75, 0.5), 0.8]},
 	{"id": "lena_room", "name": "Phòng của Lena", "floor": "first", "rect": [-14, -10.5, -4, 0],
-		"wall": "cream", "floor_mat": "parquet", "light": [Color(1, 0.8, 0.6), 0.8]},
+		"wall": "lena_paper", "floor_mat": "lena_floor", "light": [Color(1, 0.8, 0.62), 0.12], "detailed": true},
 	{"id": "music", "name": "Phòng nhạc", "floor": "first", "rect": [4, -10.5, 14, 0],
 		"wall": "blue", "floor_mat": "parquet2", "light": [Color(0.8, 0.8, 1.0), 0.7]},
 	{"id": "master", "name": "Phòng ngủ chính", "floor": "first", "rect": [-14, -18, -2, -13],

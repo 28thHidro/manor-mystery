@@ -158,6 +158,24 @@ func mat(name: String) -> Material:
 			m.uv1_triplanar = true
 			m.uv1_world_triplanar = true
 			m.uv1_scale = Vector3(1.5, 1.5, 1.5)
+		"lena_paper":
+			m.albedo_texture = load(TEX + "lena_paper_albedo.jpg")
+			m.uv1_scale = Vector3(0.9, 0.9, 0.9)
+			m.roughness = 1.0
+		"lena_floor":
+			m.albedo_texture = load(TEX + "lena_floor_albedo.jpg")
+			m.uv1_scale = Vector3(0.45, 0.45, 0.45)
+			m.roughness = 0.75
+		"painted_wood", "painted_wood_dark", "cream_paint":
+			m.albedo_texture = load(TEX + "painted_wood_albedo.jpg")
+			m.uv1_scale = Vector3(1.2, 1.2, 1.2)
+			m.roughness = 0.6
+			if name == "painted_wood_dark":
+				m.albedo_color = Color(0.6, 0.55, 0.52)
+			elif name == "cream_paint":
+				m.albedo_texture = load(TEX + "plaster_albedo.png")
+				m.albedo_color = Color(1.25, 1.18, 1.05)
+				m.roughness = 0.8
 		"parquet2":
 			_acg(m, "WoodFloor007", 0.5, Color(0.8, 0.7, 0.62))
 		"stone_trim":
@@ -229,8 +247,21 @@ func mat(name: String) -> Material:
 			m.metallic = 0.3
 		_:
 			m.albedo_color = Color(0.5, 0.5, 0.5)
+	if name in STYLIZED:
+		stylize(m)
 	_mats[name] = m
 	return m
+
+## Vật liệu theo phong cách vẽ tay: ánh sáng bọc mềm, không bóng loáng, viền sáng nhẹ
+const STYLIZED := ["lena_paper", "lena_floor", "painted_wood", "painted_wood_dark", "cream_paint", "curtain_red", "rug_blue", "linen", "brass", "porcelain", "glass_jar", "black", "leather"]
+
+static func stylize(m: BaseMaterial3D) -> void:
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	m.metallic_specular = 0.15
+	m.rim_enabled = true
+	m.rim = 0.18
+	m.rim_tint = 0.6
 
 # ============================ Gộp hình ============================
 func _st(name: String) -> SurfaceTool:
@@ -346,7 +377,7 @@ func _room_walls(r: Dictionary) -> void:
 			cur = hl[1]
 		_wall_piece(along_x, line, n, cur, hi, y0, y0 + h, wm)
 		# phào trần + chân tường bằng gỗ (chi tiết nhỏ cho đỡ trống)
-		if wm != "cellar" and wm != "planks_wall":
+		if wm != "cellar" and wm != "planks_wall" and not r.get("detailed", false):
 			cur = lo
 			for hl in holes:
 				_trim(along_x, line, n, cur, hl[0], y0, 0.14, 0.03)

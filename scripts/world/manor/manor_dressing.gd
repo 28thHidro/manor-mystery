@@ -33,7 +33,11 @@ func _ready() -> void:
 	_kitchen()
 	_study()
 	_gallery()
+	var before_lena := get_child_count()
 	_lena_room()
+	_lena_room_detail()
+	for i in range(before_lena, get_child_count()):
+		_stylize_tree(get_child(i))
 	_music()
 	_master()
 	_guest_and_stair()
@@ -1101,3 +1105,233 @@ func _cellar() -> void:
 	red.omni_range = 6.0
 	red.position = Vector3(8.0, y + 2.6, -9.5)
 	add_child(red)
+
+# ============================ Phòng mẫu: Lena (chi tiết kiểu vẽ tay) ============================
+func _stylize_tree(nd: Node) -> void:
+	if nd is MeshInstance3D:
+		var mi := nd as MeshInstance3D
+		if mi.material_override is BaseMaterial3D:
+			var mo := (mi.material_override as BaseMaterial3D).duplicate() as BaseMaterial3D
+			builder.stylize(mo)
+			mi.material_override = mo
+		elif mi.mesh:
+			for i in mi.mesh.get_surface_count():
+				var mt := mi.get_active_material(i)
+				if mt is BaseMaterial3D:
+					var d := (mt as BaseMaterial3D).duplicate() as BaseMaterial3D
+					builder.stylize(d)
+					d.metallic = minf(d.metallic, 0.3)
+					mi.set_surface_override_material(i, d)
+	for c in nd.get_children():
+		_stylize_tree(c)
+
+## Ốp gỗ chia ô, phào trần, gờ treo tranh — chạy dọc một bức tường, chừa chỗ cửa
+func _paneled_wall(a: Vector2, b: Vector2, n: Vector2, y: float, h: float, gaps: Array) -> void:
+	var along_x := absf(b.x - a.x) > 0.01
+	var lo := a.x if along_x else a.y
+	var hi := b.x if along_x else b.y
+	var line := a.y if along_x else a.x
+	var face := line + (n.y if along_x else n.x) * 0.12
+	var sg := n.y if along_x else n.x
+	var segs := []
+	var cur := lo
+	gaps.sort_custom(func(p, q): return p[0] < q[0])
+	for g in gaps:
+		if g[0] > cur:
+			segs.append([cur, g[0]])
+		cur = maxf(cur, g[1])
+	if cur < hi:
+		segs.append([cur, hi])
+	var put := func(c0: float, c1: float, y0: float, y1: float, d0: float, d1: float, mat_name: String) -> void:
+		var f0 := face + sg * d0
+		var f1 := face + sg * d1
+		if along_x:
+			builder.box(Vector3(c0, y0, minf(f0, f1)), Vector3(c1, y1, maxf(f0, f1)), mat_name, false)
+		else:
+			builder.box(Vector3(minf(f0, f1), y0, c0), Vector3(maxf(f0, f1), y1, c1), mat_name, false)
+	for sgm in segs:
+		var s0: float = sgm[0]
+		var s1: float = sgm[1]
+		if s1 - s0 < 0.2:
+			continue
+		put.call(s0, s1, y, y + 1.05, 0.0, 0.012, "painted_wood")                 # mặt ván
+		put.call(s0, s1, y, y + 0.2, 0.0, 0.035, "painted_wood_dark")              # len chân tường
+		put.call(s0, s1, y + 0.2, y + 0.23, 0.0, 0.045, "painted_wood_dark")
+		put.call(s0, s1, y + 1.0, y + 1.05, 0.0, 0.05, "painted_wood_dark")        # nẹp trên
+		put.call(s0, s1, y + 1.05, y + 1.08, 0.0, 0.07, "painted_wood_dark")
+		# các ô ván nổi
+		var count := maxi(1, int((s1 - s0) / 0.85))
+		var pw := (s1 - s0) / count
+		for k in count:
+			var c0 := s0 + k * pw + 0.09
+			var c1 := s0 + (k + 1) * pw - 0.09
+			put.call(c0, c1, y + 0.32, y + 0.36, 0.012, 0.03, "painted_wood_dark")
+			put.call(c0, c1, y + 0.88, y + 0.92, 0.012, 0.03, "painted_wood_dark")
+			put.call(c0, c0 + 0.04, y + 0.32, y + 0.92, 0.012, 0.03, "painted_wood_dark")
+			put.call(c1 - 0.04, c1, y + 0.32, y + 0.92, 0.012, 0.03, "painted_wood_dark")
+		# gờ treo tranh + phào trần ba lớp
+		put.call(s0, s1, y + 3.1, y + 3.14, 0.0, 0.03, "painted_wood_dark")
+	put.call(lo, hi, y + h - 0.42, y + h - 0.32, 0.0, 0.05, "cream_paint")
+	put.call(lo, hi, y + h - 0.32, y + h - 0.2, 0.0, 0.1, "cream_paint")
+	put.call(lo, hi, y + h - 0.2, y + h - 0.0, 0.0, 0.16, "cream_paint")
+
+func _lena_room_detail() -> void:
+	room("lena_room")
+	var y := F1
+	var h := 4.6 - 0.32
+	# ---- tường: ốp ván, phào (chừa cửa ra hành lang)
+	_paneled_wall(Vector2(-14, -10.5), Vector2(-4, -10.5), Vector2(0, 1), y, h, [[-9.6 - 0.15, -8.4 + 0.15]])
+	_paneled_wall(Vector2(-14, 0), Vector2(-4, 0), Vector2(0, -1), y, h, [])
+	_paneled_wall(Vector2(-14, -10.5), Vector2(-14, 0), Vector2(1, 0), y, h, [])
+	_paneled_wall(Vector2(-4, -10.5), Vector2(-4, 0), Vector2(-1, 0), y, h, [])
+	# khung cửa dày có mũ cửa
+	var fz := -10.5 + 0.12
+	builder.box(Vector3(-9.85, y, fz), Vector3(-9.6, y + 2.75, fz + 0.06), "painted_wood_dark", false)
+	builder.box(Vector3(-8.4, y, fz), Vector3(-8.15, y + 2.75, fz + 0.06), "painted_wood_dark", false)
+	builder.box(Vector3(-9.95, y + 2.75, fz), Vector3(-8.05, y + 2.9, fz + 0.09), "painted_wood_dark", false)
+	builder.box(Vector3(-10.05, y + 2.9, fz), Vector3(-7.95, y + 2.96, fz + 0.13), "cream_paint", false)
+	# ---- trần: bông hoa thạch cao + đèn chùm nhỏ + dầm viền
+	var top := y + h
+	lmesh(Vector3(-9.0, top, -5.25), 0, Vector3(0, -0.03, 0), cyl(0.55, 0.06, 24), "cream_paint")
+	lmesh(Vector3(-9.0, top, -5.25), 0, Vector3(0, -0.08, 0), cyl(0.32, 0.06, 20), "cream_paint")
+	var ch := prop("Chandelier_01", Vector3(-9.0, top - 0.05, -5.25), 0.0, 0.006, false, false)
+	ch.rotation.x = -PI * 0.5
+	# ---- ánh sáng: nến ấm (có bóng đổ) + trăng xanh xiên qua cửa sổ
+	var warm := OmniLight3D.new()
+	warm.set_script(FLICKER)
+	warm.light_color = Color(1.0, 0.66, 0.38)
+	warm.light_energy = 1.6
+	warm.omni_range = 6.5
+	warm.shadow_enabled = true
+	warm.position = Vector3(-4.6, y + 1.05, -6.55)
+	add_child(warm)
+	var desk_l := OmniLight3D.new()
+	desk_l.set_script(FLICKER)
+	desk_l.light_color = Color(1.0, 0.7, 0.42)
+	desk_l.light_energy = 1.1
+	desk_l.omni_range = 4.5
+	desk_l.position = Vector3(-11.4, y + 1.15, -0.7)
+	add_child(desk_l)
+	for wx in [-11.0, -7.0]:
+		var sp := SpotLight3D.new()
+		sp.light_color = Color(0.55, 0.68, 1.0)
+		sp.light_energy = 3.0
+		sp.spot_range = 12.0
+		sp.spot_angle = 14.0
+		sp.spot_attenuation = 0.6
+		sp.shadow_enabled = wx < -9.0
+		sp.position = Vector3(wx + 0.6, y + 5.2, 3.0)
+		add_child(sp)
+		sp.look_at(Vector3(wx - 0.4, y, -3.2))
+		_light_beam(Vector3(wx, y + 2.1, -0.1), Vector3(wx - 0.4, y, -3.2), 1.2)
+	_dust(Vector3(-9.0, y + 1.4, -1.8), Vector3(5.0, 2.4, 2.6))
+	# ---- bàn trang điểm: lược, hộp trang sức, chai nước hoa
+	var vy := y + 0.93
+	for k in 3:
+		var px := -13.45 + 0.02 * k
+		var pz := -8.75 + k * 0.12
+		lmesh(Vector3(px, vy, pz), 0, Vector3(0, 0.05 + k * 0.01, 0), cyl(0.028, 0.1 + k * 0.02, 10), "glass_jar")
+		var stop := SphereMesh.new()
+		stop.radius = 0.02
+		stop.height = 0.04
+		stop.radial_segments = 8
+		stop.rings = 4
+		lmesh(Vector3(px, vy, pz), 0, Vector3(0, 0.12 + k * 0.02, 0), stop, "brass")
+	lbox(Vector3(-13.5, vy, -7.75), 10, Vector3(0, 0.05, 0), Vector3(0.16, 0.1, 0.12), "leather")
+	lbox(Vector3(-13.5, vy, -7.75), 10, Vector3(0, 0.105, 0), Vector3(0.17, 0.012, 0.13), "brass")
+	lbox(Vector3(-13.35, vy, -8.35), 70, Vector3(0, 0.015, 0), Vector3(0.22, 0.03, 0.06), "painted_wood_dark")
+	# ---- bàn viết: lọ mực, bút lông, xấp thư buộc dây
+	var dy := y + 0.79
+	lmesh(Vector3(-10.5, dy, -0.45), 0, Vector3(0, 0.03, 0), cyl(0.035, 0.06, 10), "black")
+	lbox(Vector3(-10.5, dy, -0.45), 25, Vector3(0.0, 0.14, 0.02), Vector3(0.012, 0.26, 0.04), "linen")
+	for k in 4:
+		lbox(Vector3(-11.6, dy + k * 0.012, -0.55), k * 7.0, Vector3(0, 0.006, 0), Vector3(0.22, 0.01, 0.15), "paper")
+	lbox(Vector3(-11.6, dy + 0.05, -0.55), 0, Vector3(0, 0, 0), Vector3(0.24, 0.005, 0.012), "curtain_red")
+	# ---- ma-nơ-canh mặc áo dài trắng (góc tây bắc, cạnh tủ áo)
+	var mq := Vector3(-13.3, y, -9.3)
+	lmesh(mq, 0, Vector3(0, 0.02, 0), cyl(0.2, 0.04, 12), "painted_wood_dark")
+	lmesh(mq, 0, Vector3(0, 0.55, 0), cyl(0.02, 1.1, 6), "painted_wood_dark")
+	var torso := CapsuleMesh.new()
+	torso.radius = 0.15
+	torso.height = 0.62
+	lmesh(mq, 30, Vector3(0, 1.32, 0), torso, "linen")
+	var skirt := CylinderMesh.new()
+	skirt.top_radius = 0.14
+	skirt.bottom_radius = 0.3
+	skirt.height = 0.85
+	skirt.radial_segments = 14
+	lmesh(mq, 30, Vector3(0, 0.62, 0), skirt, "linen")
+	lmesh(mq, 30, Vector3(0, 1.66, 0), cyl(0.05, 0.08, 10), "linen")
+	note("Mannequin", mq + Vector3(0.3, 1.0, 0.3), "Chiếc áo dài trắng",
+		"Áo dài lụa trắng mặc trên ma-nơ-canh, đúng chiếc chị Lena mặc trong bức ảnh gửi Leon. Đường may còn dang dở ở tà áo, kim chỉ vẫn găm nguyên.",
+		{"marker": 1.3})
+	# ---- khăn choàng vắt trên ghế bành, hoa khô trên tủ đầu giường
+	lbox(Vector3(-13.2, y + 0.75, -1.2), 135, Vector3(0, 0, 0), Vector3(0.6, 0.03, 0.35), "curtain_red")
+	for k in 5:
+		lbox(Vector3(-4.45, y + 0.66, -6.3), k * 36.0, Vector3(0.02, 0.22 + 0.02 * k, 0), Vector3(0.008, 0.3, 0.008), "painted_wood_dark")
+		lbox(Vector3(-4.45, y + 0.66, -6.3), k * 36.0, Vector3(0.04, 0.38 + 0.02 * k, 0), Vector3(0.04, 0.03, 0.04), "curtain_red")
+	prop("brass_vase_01", Vector3(-4.45, y + 0.66, -6.3), 0.0, 0.32, false)
+	# ---- tranh nhỏ trên bàn viết + chân dung nhỏ cạnh cửa
+	painting("landscape", Vector3(-12.55, y + 1.8, -0.13), PI, 0.42, 0.3)
+	painting("model_5", Vector3(-9.45, y + 1.85, -0.13), PI, 0.3, 0.38)
+	# ---- góc ngồi giữa phòng, ngăn với giường bằng bình phong sơn mài
+	rug(Vector3(-9.2, y, -3.2), 2.6, 2.0, "rug_red")
+	prop("sofa_02", Vector3(-9.2, y, -2.2), 180.0, 0.85)
+	prop("round_wooden_table_01", Vector3(-9.2, y, -3.4), 0.0, 0.45)
+	prop("tea_set_01", Vector3(-9.2, y + 0.46, -3.4), 15.0, 0.8, false)
+	prop("chinese_armchair", Vector3(-10.4, y, -4.1), 60.0, 0.95)
+	var scr := Vector3(-7.6, y, -5.2)
+	for k in 4:
+		var ang := 90.0 + (18.0 if k % 2 == 0 else -18.0)
+		var o := scr + Vector3(0, 0, -1.5 + k * 0.52)
+		lbox(o, ang, Vector3(0, 0.9, 0), Vector3(0.5, 1.8, 0.04), "black", k == 0)
+		lbox(o, ang, Vector3(0, 0.9, 0.022), Vector3(0.42, 1.6, 0.005), "curtain_red")
+		lbox(o, ang, Vector3(0, 1.25, 0.026), Vector3(0.3, 0.3, 0.004), "brass")
+	# kệ sách nhỏ cạnh cửa
+	bookshelf(Vector3(-6.2, y, -10.5 + 0.4), 0.0, 77)
+
+## Luồng sáng trăng giả (mặt phẳng cộng sáng, mờ dần)
+func _light_beam(from: Vector3, to: Vector3, width: float) -> void:
+	var mi := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	var len := from.distance_to(to)
+	qm.size = Vector2(width, len)
+	mi.mesh = qm
+	var sh := ShaderMaterial.new()
+	sh.shader = BEAM_SHADER
+	mi.material_override = sh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var dir := (to - from).normalized()
+	var side := dir.cross(Vector3.UP).normalized()
+	var nrm := side.cross(dir).normalized()
+	mi.global_transform = Transform3D(Basis(side, -dir, nrm), (from + to) * 0.5)
+	var mi2 := mi.duplicate() as MeshInstance3D
+	add_child(mi2)
+	mi2.global_transform = Transform3D(Basis(nrm, -dir, -side), (from + to) * 0.5)
+
+const BEAM_SHADER := preload("res://scripts/world/manor/light_beam.gdshader")
+
+func _dust(center: Vector3, size: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 60
+	p.lifetime = 8.0
+	p.preprocess = 8.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = size * 0.5
+	p.direction = Vector3(0.2, 0.1, 0)
+	p.spread = 180.0
+	p.gravity = Vector3(0, -0.01, 0)
+	p.initial_velocity_min = 0.02
+	p.initial_velocity_max = 0.06
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.012, 0.012)
+	var mt := StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mt.albedo_color = Color(0.85, 0.9, 1.0, 0.55)
+	qm.material = mt
+	p.mesh = qm
+	p.position = center
+	add_child(p)
