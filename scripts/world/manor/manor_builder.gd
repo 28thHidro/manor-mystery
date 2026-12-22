@@ -8,6 +8,19 @@ extends Node3D
 const L = preload("res://scripts/data/manor_layout.gd")
 const T := 0.12            # độ dày một lớp tường
 const TEX := "res://assets/textures/"
+const ACG := "res://assets/textures/acg/"
+
+## Vật liệu ảnh chụp thật từ ambientCG (CC0): màu + pháp tuyến + độ nhám
+func _acg(m: StandardMaterial3D, id: String, scale: float, tint := Color(1, 1, 1)) -> void:
+	m.albedo_texture = load(ACG + id + "_color.jpg")
+	m.albedo_color = tint
+	if ResourceLoader.exists(ACG + id + "_normal.jpg"):
+		m.normal_enabled = true
+		m.normal_texture = load(ACG + id + "_normal.jpg")
+	if ResourceLoader.exists(ACG + id + "_rough.jpg"):
+		m.roughness_texture = load(ACG + id + "_rough.jpg")
+		m.roughness = 1.0
+	m.uv1_scale = Vector3(scale, scale, scale)
 
 var _mats := {}
 var _tools := {}           # "nhóm/vật liệu" → SurfaceTool (gộp theo từng phòng để mỗi phòng nhận đèn riêng)
@@ -74,63 +87,30 @@ func mat(name: String) -> Material:
 			m.uv1_scale = Vector3(0.5, 1.0 / 4.6, 0.5)
 			m.uv1_triplanar_sharpness = 4.0
 		"plaster":
-			m.albedo_texture = load(TEX + "plaster_albedo.png")
-			m.uv1_scale = Vector3(0.4, 0.4, 0.4)
-			m.roughness = 0.95
+			_acg(m, "Plaster001", 0.5, Color(0.82, 0.78, 0.7))
 		"ceiling":
-			m.albedo_texture = load(TEX + "plaster_albedo.png")
-			m.albedo_color = Color(0.7, 0.66, 0.6)
-			m.uv1_scale = Vector3(0.4, 0.4, 0.4)
+			_acg(m, "Plaster004", 0.4, Color(0.62, 0.58, 0.52))
 		"marble":
-			m.albedo_texture = load(TEX + "floor_marble_albedo.png")
-			m.roughness_texture = load(TEX + "floor_marble_rough.png")
-			m.normal_enabled = true
-			m.normal_texture = load(TEX + "floor_marble_normal.png")
-			m.albedo_color = Color(0.78, 0.76, 0.74)
-			m.uv1_scale = Vector3(0.32, 0.32, 0.32)
+			_acg(m, "Tiles074", 0.42, Color(0.8, 0.78, 0.75))
 		"parquet":
-			m.albedo_texture = load(TEX + "parquet_albedo.png")
-			m.normal_enabled = true
-			m.normal_texture = load(TEX + "parquet_normal.png")
-			m.uv1_scale = Vector3(0.6, 0.6, 0.6)
-			m.roughness = 0.55
+			_acg(m, "WoodFloor043", 0.4, Color(0.85, 0.75, 0.68))
 		"kitchen":
-			m.albedo_texture = load(TEX + "kitchen_tile_albedo.png")
-			m.uv1_scale = Vector3(0.5, 0.5, 0.5)
-			m.roughness = 0.4
+			_acg(m, "Tiles074", 0.8, Color(0.85, 0.83, 0.8))
 		"planks", "planks_wall":
-			m.albedo_texture = load(TEX + "attic_planks_albedo.png")
-			m.normal_enabled = true
-			m.normal_texture = load(TEX + "attic_planks_normal.png")
-			m.uv1_scale = Vector3(0.45, 0.45, 0.45)
-			if name == "planks_wall":
-				m.albedo_color = Color(0.8, 0.75, 0.7)
+			if name == "planks":
+				_acg(m, "Planks021", 0.4, Color(0.55, 0.45, 0.38))
+			else:
+				_acg(m, "WoodSiding008", 0.45, Color(0.75, 0.65, 0.58))
 		"cellar":
-			m.albedo_texture = load(TEX + "cellar_stone_albedo.png")
-			m.normal_enabled = true
-			m.normal_texture = load(TEX + "cellar_stone_normal.png")
-			m.uv1_scale = Vector3(0.35, 0.35, 0.35)
+			_acg(m, "Bricks074", 0.45, Color(0.6, 0.55, 0.5))
 		"stone_ext":
-			m.albedo_texture = load(TEX + "stone_ext_albedo.png")
-			m.normal_enabled = true
-			m.normal_texture = load(TEX + "stone_ext_normal.png")
-			m.uv1_scale = Vector3(0.3, 0.3, 0.3)
-			m.albedo_color = Color(0.85, 0.85, 0.88)
+			_acg(m, "PaintedPlaster010", 0.25, Color(0.78, 0.76, 0.72))
 		"roof":
-			m.albedo_texture = load(TEX + "roof_slate_albedo.png")
-			m.normal_enabled = true
-			m.normal_texture = load(TEX + "roof_slate_normal.png")
-			m.uv1_scale = Vector3(0.35, 0.35, 0.35)
+			_acg(m, "RoofingTiles013A", 0.45, Color(0.75, 0.75, 0.8))
 		"grass":
-			m.albedo_texture = load(TEX + "grass_albedo.png")
-			m.uv1_scale = Vector3(0.2, 0.2, 0.2)
-			m.roughness = 1.0
+			_acg(m, "Grass004", 0.3, Color(0.55, 0.62, 0.5))
 		"gravel":
-			m.albedo_texture = load(TEX + "gravel_albedo.png")
-			m.normal_enabled = true
-			m.normal_texture = load(TEX + "gravel_normal.png")
-			m.uv1_scale = Vector3(0.5, 0.5, 0.5)
-			m.roughness = 1.0
+			_acg(m, "Gravel023", 0.5, Color(0.6, 0.58, 0.55))
 		"hedge":
 			m.albedo_texture = load(TEX + "grass_albedo.png")
 			m.albedo_color = Color(0.55, 0.75, 0.5)
@@ -174,8 +154,16 @@ func mat(name: String) -> Material:
 			m.emission_energy_multiplier = 1.4
 		"curtain_red", "curtain_green":
 			m.uv1_triplanar = false
-			m.albedo_color = Color(0.2, 0.035, 0.04) if name == "curtain_red" else Color(0.06, 0.12, 0.09)
-			m.roughness = 1.0
+			_acg(m, "Fabric030", 0.0, Color(0.45, 0.09, 0.1) if name == "curtain_red" else Color(0.14, 0.26, 0.2))
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3(1.5, 1.5, 1.5)
+		"parquet2":
+			_acg(m, "WoodFloor007", 0.5, Color(0.8, 0.7, 0.62))
+		"stone_trim":
+			_acg(m, "Bricks066", 0.5, Color(0.7, 0.68, 0.65))
+		"cobble":
+			_acg(m, "PavingStones070", 0.45, Color(0.6, 0.6, 0.6))
 		"pine":
 			m.albedo_texture = load(TEX + "grass_albedo.png")
 			m.albedo_color = Color(0.32, 0.42, 0.36)
@@ -514,7 +502,7 @@ func _exterior() -> void:
 		box(Vector3(x0 - 0.45, yy, z1 + 0.05), Vector3(x1 + 0.45, yy + 0.22, z1 + 0.5), "stone_ext", false)
 		box(Vector3(x0 - 0.45, yy, z0 - 0.5), Vector3(x1 + 0.45, yy + 0.22, z0 - 0.05), "stone_ext", false)
 	# chân tường đá sẫm
-	box(Vector3(x0 - 0.4, 0, z1), Vector3(x1 + 0.4, 0.6, z1 + 0.42), "cellar", false)
+	box(Vector3(x0 - 0.4, 0, z1), Vector3(x1 + 0.4, 0.7, z1 + 0.42), "stone_trim", false)
 	# hiên trước: mái nhỏ + 4 cột
 	box(Vector3(-3.2, 3.6, 0.3), Vector3(3.2, 3.8, 3.4), "stone_ext", false)
 	box(Vector3(-3.4, 3.8, 0.3), Vector3(3.4, 4.0, 3.6), "roof", false)
@@ -524,15 +512,15 @@ func _exterior() -> void:
 		cyl.bottom_radius = 0.17
 		cyl.height = 3.6
 		cyl.radial_segments = 12
-		add_mesh(cyl, Transform3D(Basis(), Vector3(cx, 1.8, 3.0)), "stone_ext")
-		box(Vector3(cx - 0.25, 0, 2.75), Vector3(cx + 0.25, 0.25, 3.25), "stone_ext")
+		add_mesh(cyl, Transform3D(Basis(), Vector3(cx, 1.8, 3.0)), "stone_trim")
+		box(Vector3(cx - 0.25, 0, 2.75), Vector3(cx + 0.25, 0.25, 3.25), "stone_trim")
 		_collide_box(Transform3D(Basis(), Vector3(cx, 1.8, 3.0)), Vector3(0.34, 3.6, 0.34))
 	box(Vector3(-3.0, 0, 0.3), Vector3(3.0, 0.04, 3.3), "marble", false)
 
 func _garden() -> void:
 	# nền cỏ + đường sỏi
 	box(Vector3(-16, -0.3, 0), Vector3(16, 0, 24), "grass")
-	box(Vector3(-16, -0.3, 24), Vector3(16, 0, 31), "gravel")
+	box(Vector3(-16, -0.3, 24), Vector3(16, 0, 31), "cobble")
 	box(Vector3(-1.4, 0, 3.3), Vector3(1.4, 0.015, 9.0), "gravel", false)
 	box(Vector3(-1.4, 0, 15.0), Vector3(1.4, 0.015, 24.0), "gravel", false)
 	var disc := CylinderMesh.new()
@@ -547,7 +535,7 @@ func _garden() -> void:
 	basin.bottom_radius = 2.3
 	basin.height = 0.55
 	basin.radial_segments = 24
-	add_mesh(basin, Transform3D(Basis(), Vector3(0, 0.27, 12)), "stone_ext")
+	add_mesh(basin, Transform3D(Basis(), Vector3(0, 0.27, 12)), "stone_trim")
 	var water := CylinderMesh.new()
 	water.top_radius = 2.0
 	water.bottom_radius = 2.0
@@ -558,12 +546,12 @@ func _garden() -> void:
 	col.top_radius = 0.25
 	col.bottom_radius = 0.4
 	col.height = 1.6
-	add_mesh(col, Transform3D(Basis(), Vector3(0, 1.0, 12)), "stone_ext")
+	add_mesh(col, Transform3D(Basis(), Vector3(0, 1.0, 12)), "stone_trim")
 	var bowl := CylinderMesh.new()
 	bowl.top_radius = 0.9
 	bowl.bottom_radius = 0.3
 	bowl.height = 0.3
-	add_mesh(bowl, Transform3D(Basis(), Vector3(0, 1.85, 12)), "stone_ext")
+	add_mesh(bowl, Transform3D(Basis(), Vector3(0, 1.85, 12)), "stone_trim")
 	_collide_box(Transform3D(Basis(), Vector3(0, 0.5, 12)), Vector3(4.2, 1.0, 4.2))
 	# hàng rào cây xén hai bên đường + sát rào
 	for side: float in [-1.0, 1.0]:
@@ -572,7 +560,7 @@ func _garden() -> void:
 		box(Vector3(side * 15.2 - 0.4, 0, 0.5), Vector3(side * 15.2 + 0.4, 1.6, 23.4), "hedge")
 	# rào sắt + trụ đá phía nam
 	for seg in [[-16.0, -1.6], [1.6, 16.0]]:
-		box(Vector3(seg[0], 0, 23.85), Vector3(seg[1], 0.5, 24.15), "stone_ext")
+		box(Vector3(seg[0], 0, 23.85), Vector3(seg[1], 0.5, 24.15), "stone_trim")
 		box(Vector3(seg[0], 2.3, 23.95), Vector3(seg[1], 2.36, 24.05), "iron", false)
 		var x: float = seg[0] + 0.1
 		while x < seg[1]:
@@ -580,8 +568,8 @@ func _garden() -> void:
 			x += 0.22
 		_collide_box(Transform3D(Basis(), Vector3((seg[0] + seg[1]) * 0.5, 1.5, 24)), Vector3(absf(seg[1] - seg[0]), 3.0, 0.3))
 	for px: float in [-1.85, 1.85, -16.0, 16.0]:
-		box(Vector3(px - 0.3, 0, 23.7), Vector3(px + 0.3, 3.1, 24.3), "stone_ext")
-		box(Vector3(px - 0.38, 3.1, 23.62), Vector3(px + 0.38, 3.3, 24.38), "stone_ext", false)
+		box(Vector3(px - 0.3, 0, 23.7), Vector3(px + 0.3, 3.1, 24.3), "stone_trim")
+		box(Vector3(px - 0.38, 3.1, 23.62), Vector3(px + 0.38, 3.3, 24.38), "stone_trim", false)
 	# ranh giới vô hình quanh khu chơi
 	_collide_box(Transform3D(Basis(), Vector3(0, 2, 31.2)), Vector3(34, 4, 0.4))
 	_collide_box(Transform3D(Basis(), Vector3(-16.3, 2, 15.5)), Vector3(0.4, 4, 31))
