@@ -24,6 +24,8 @@ func _ready() -> void:
 	_rows()
 	_inn_interior()
 	_square_props()
+	_decor()
+	_story_props()
 	_outskirts()
 	_commit_meshes()
 	for c in get_children():
@@ -77,11 +79,16 @@ func m(name: String) -> Material:
 		"paint_red": Color(0.48, 0.12, 0.1), "paint_black": Color(0.08, 0.08, 0.09), "paint_yellow": Color(0.7, 0.56, 0.2),
 		"glass_dark": Color(0.08, 0.1, 0.13), "awning_r": Color(0.55, 0.12, 0.12), "awning_g": Color(0.15, 0.35, 0.25),
 		"awning_b": Color(0.15, 0.22, 0.42), "flower_r": Color(0.8, 0.15, 0.18), "flower_y": Color(0.9, 0.75, 0.2),
-		"hill": Color(0.1, 0.13, 0.12), "pine": Color(0.07, 0.14, 0.1), "water_t": Color(0.08, 0.14, 0.18)}
+		"hill": Color(0.1, 0.13, 0.12), "glass_green": Color(0.12, 0.3, 0.16), "glass_brown": Color(0.3, 0.16, 0.06),
+		"glass_clear": Color(0.6, 0.66, 0.66), "rug_inner": Color(0.32, 0.16, 0.12), "phone_red": Color(0.62, 0.06, 0.05),
+		"bus_paint": Color(0.18, 0.28, 0.24), "bus_cream": Color(0.85, 0.8, 0.66), "poster": Color(0.86, 0.82, 0.7), "pine": Color(0.07, 0.14, 0.1), "water_t": Color(0.08, 0.14, 0.18)}
 	if cols.has(name):
 		var c := StandardMaterial3D.new()
 		c.albedo_color = cols[name]
 		c.roughness = 0.6 if name.begins_with("paint") else 0.85
+		if name.begins_with("glass_") and name != "glass_dark":
+			c.roughness = 0.15
+			c.metallic = 0.2
 		if name == "glass_dark":
 			c.roughness = 0.08
 			c.metallic = 0.5
@@ -176,33 +183,64 @@ func _ground() -> void:
 
 func _fountain() -> void:
 	var c := Vector3(0, 0, 2.0)
-	cy(c, 2.6, 0.55, "stone", 2, 24)
-	cy(c + Vector3(0, 0.55, 0), 2.75, 0.12, "stone", 0, 24)
+	var sh := ShaderMaterial.new()
+	sh.shader = load("res://scripts/world/manor/water.gdshader")
+	cy(c, 2.75, 0.42, "stone", 2, 28)
+	var rim := TorusMesh.new()
+	rim.inner_radius = 2.5
+	rim.outer_radius = 2.82
+	rim.rings = 32
+	rim.ring_segments = 8
+	add(rim, Transform3D(Basis().scaled(Vector3(1, 0.6, 1)), c + Vector3(0, 0.5, 0)), "stone")
+	_water_disc(c + Vector3(0, 0.47, 0), 2.55, sh)
+	cy(c + Vector3(0, 0.42, 0), 0.32, 1.35, "stone", 0, 12, 0.2)
+	cy(c + Vector3(0, 1.72, 0), 0.25, 0.08, "stone", 0, 14, 1.1)
+	var rim2 := TorusMesh.new()
+	rim2.inner_radius = 0.98
+	rim2.outer_radius = 1.12
+	rim2.rings = 24
+	rim2.ring_segments = 6
+	add(rim2, Transform3D(Basis().scaled(Vector3(1, 0.6, 1)), c + Vector3(0, 1.84, 0)), "stone")
+	_water_disc(c + Vector3(0, 1.82, 0), 1.02, sh)
+	cy(c + Vector3(0, 1.8, 0), 0.12, 0.75, "stone", 0, 10, 0.07)
+	prop("horse_statue_01", c + Vector3(0, 2.55, 0), 30.0, 0.55, false)
+	# tia nước rơi từ bát trên xuống bồn dưới
+	var p := CPUParticles3D.new()
+	p.amount = 90
+	p.lifetime = 0.9
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	p.emission_ring_radius = 1.05
+	p.emission_ring_inner_radius = 1.0
+	p.emission_ring_height = 0.02
+	p.emission_ring_axis = Vector3.UP
+	p.direction = Vector3(0, -1, 0)
+	p.spread = 4.0
+	p.gravity = Vector3(0, -4.0, 0)
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 0.4
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.02, 0.12)
+	var mt := StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mt.albedo_color = Color(0.7, 0.85, 0.95, 0.35)
+	qm.material = mt
+	p.mesh = qm
+	p.position = c + Vector3(0, 1.83, 0)
+	add_child(p)
+
+func _water_disc(pos: Vector3, r: float, sh: Material) -> void:
 	var w := CylinderMesh.new()
-	w.top_radius = 2.45
-	w.bottom_radius = 2.45
+	w.top_radius = r
+	w.bottom_radius = r
 	w.height = 0.02
 	w.radial_segments = 32
 	var wm := MeshInstance3D.new()
 	wm.mesh = w
-	var sh := ShaderMaterial.new()
-	sh.shader = load("res://scripts/world/manor/water.gdshader")
 	wm.material_override = sh
-	wm.position = c + Vector3(0, 0.48, 0)
+	wm.position = pos
 	add_child(wm)
-	cy(c + Vector3(0, 0.5, 0), 0.35, 1.3, "stone", 0, 12, 0.22)
-	cy(c + Vector3(0, 1.8, 0), 1.0, 0.18, "stone", 0, 18, 1.15)
-	var w2 := MeshInstance3D.new()
-	var w2m := CylinderMesh.new()
-	w2m.top_radius = 0.95
-	w2m.bottom_radius = 0.95
-	w2m.height = 0.02
-	w2.mesh = w2m
-	w2.material_override = sh
-	w2.position = c + Vector3(0, 1.97, 0)
-	add_child(w2)
-	cy(c + Vector3(0, 1.98, 0), 0.14, 0.8, "stone", 0, 10, 0.08)
-	prop("horse_statue_01", c + Vector3(0, 2.75, 0), 30.0, 0.6, false)
 
 # ============================ nhà thờ ============================
 func _church() -> void:
@@ -442,14 +480,22 @@ func _house(p: Vector3, yaw: float, w: float, floors: int, style := "", sign_txt
 	if shop and sign_txt == "":
 		sign_txt = SIGNS[_sign_i % SIGNS.size()]
 		_sign_i += 1
-	var lit_col := Color(1.0, 0.78, 0.48) if _rng.randf() < 0.75 else Color(0.85, 0.9, 0.95)
+	var lit_col := Color(0.92, 0.66, 0.38) if _rng.randf() < 0.75 else Color(0.5, 0.58, 0.62)
 	if shop:
 		var sx0 := 0.35
 		var sx1 := w - 0.35
 		lb(Vector3(sx0 - 0.15, 0.5, 0.0), Vector3(sx1 + 0.15, 3.0, 0.14), shutter)            # khung gỗ sơn
 		lb(Vector3(sx0, 0.6, 0.0), Vector3(sx1, 2.55, 0.15), "glass_dark")
 		if not enterable:
-			lwindow_glow(Vector3((sx0 + sx1) * 0.5 - 0.0, 1.55, 0.155), sx1 - sx0 - 0.2, 1.8, lit_col)
+			lwindow_glow(Vector3((sx0 + sx1) * 0.5 - 0.0, 1.55, 0.155), sx1 - sx0 - 0.2, 1.8, lit_col * 0.75)
+			# bóng kệ hàng sau kính
+			for k in 3:
+				lb(Vector3(sx0 + 0.1, 0.95 + k * 0.5, 0.156), Vector3(sx1 - 0.1, 0.99 + k * 0.5, 0.158), "paint_black")
+				var x := sx0 + 0.2
+				while x < sx1 - 0.3:
+					var hh := 0.12 + fmod(x * 3.7 + k, 0.2)
+					lb(Vector3(x, 0.99 + k * 0.5, 0.156), Vector3(x + 0.12 + fmod(x, 0.1), 0.99 + k * 0.5 + hh, 0.158), "paint_black")
+					x += 0.3 + fmod(x * 1.3, 0.15)
 			llight(Vector3(w * 0.5, 1.8, 1.3), lit_col, 0.55, 5.0)
 		var mull := maxi(2, int((sx1 - sx0) / 0.9))
 		for i in mull + 1:
@@ -592,6 +638,30 @@ func _inn_interior() -> void:
 	llight(Vector3(w * 0.5, 2.2, -4.0), Color(1, 0.72, 0.42), 1.3, 9.0, true)
 	llight(Vector3(w * 0.5, 2.2, -d + 2.0), Color(1, 0.7, 0.4), 0.8, 6.0, false)
 	lprop("book_encyclopedia_set_01", Vector3(w - 0.6, 1.62, -6.0), -90.0, 1.0, false)
+	# chai lọ kín ba tầng kệ, cốc trên quầy, bảng thực đơn, móc áo, thảm
+	for k in 3:
+		var y := 1.44 + k * 0.45
+		var x := 1.15
+		while x < w - 1.95:
+			var hh := 0.24 + fmod(x * 7.3 + k, 0.12)
+			var gm: String = ["glass_green", "glass_brown", "glass_clear"][int(x * 5.0 + k) % 3]
+			cy(T * Vector3(x, y, -d + 0.47), 0.035, hh, gm, 0, 8, 0.03)
+			cy(T * Vector3(x, y + hh, -d + 0.47), 0.012, 0.07, gm, 0, 6)
+			x += 0.11
+	for k in 6:
+		cy(T * Vector3(1.4 + k * 0.6, 1.16, -d + 1.9), 0.045, 0.12, "glass_clear", 0, 10, 0.05)
+	lb(Vector3(w - 1.4, 1.5, -d + 0.3), Vector3(w - 0.4, 2.2, -d + 0.34), "paint_black")
+	llabel("SOUPE DU JOUR\nonion · 4 fr", Vector3(w - 0.9, 1.85, -d + 0.35), 22, Color(0.9, 0.88, 0.8))
+	lb(Vector3(1.6, 0.02, -5.8), Vector3(7.4, 0.03, -1.2), "awning_r")
+	lb(Vector3(1.75, 0.03, -5.65), Vector3(7.25, 0.035, -1.35), "rug_inner")
+	cy(T * Vector3(w - 0.6, 0.0, -0.8), 0.03, 1.8, "timber", 0, 6)
+	for k in 3:
+		sph(T * Vector3(w - 0.6 + cos(k * 2.1) * 0.12, 1.75, -0.8 + sin(k * 2.1) * 0.12), 0.05, "timber")
+	lprop("caged_hanging_light", Vector3(w * 0.5, 2.75, -d + 2.0), 0.0, 1.0, false, false)
+	lprop("Barrel_01", Vector3(0.7, 0, -1.0), 0.0, 1.0)
+	lprop("wooden_crate_02", Vector3(0.7, 0, -1.9), 20.0, 0.8)
+	lb(Vector3(0.31, 1.5, -3.2), Vector3(0.34, 2.3, -2.2), "timber")
+	lb(Vector3(0.34, 1.55, -3.15), Vector3(0.345, 2.25, -2.25), "plaster_old")
 	lprop("Shelf_01", Vector3(w - 0.5, 0, -6.0), -90.0, 1.0)
 	# biển treo kiểu cờ ngoài cửa quán
 	lb(Vector3(w * 0.5 + 1.0, 3.3, 0.0), Vector3(w * 0.5 + 1.08, 3.36, 1.0), "paint_black")
@@ -650,11 +720,19 @@ func _square_props() -> void:
 		add_child(b)
 
 func _tree_round(p: Vector3, h: float) -> void:
-	cy(p, 0.18, h * 0.6, "timber", 2, 8, 0.13)
-	for k in 7:
-		var a := k * TAU / 7.0
-		sph(p + Vector3(cos(a) * 0.9, h * 0.65 + (k % 3) * 0.4, sin(a) * 0.9), 1.0 + (k % 2) * 0.3, "leaf" if k % 3 else "leaf2", 0.85)
-	sph(p + Vector3(0, h * 0.9, 0), 1.2, "leaf", 0.9)
+	var r := RandomNumberGenerator.new()
+	r.seed = int(p.x * 13.0 + p.z * 7.0)
+	cy(p, 0.2, h * 0.55, "timber", 2, 8, 0.14)
+	for k in 4:
+		var a := k * TAU / 4.0 + r.randf()
+		var d := Vector3(cos(a), 0, sin(a))
+		var bs := Basis.looking_at((d + Vector3(0, 1.2, 0)).normalized(), Vector3.RIGHT)
+		bxf(Transform3D(bs, p + Vector3(0, h * 0.55, 0) + d * 0.35 + Vector3(0, 0.4, 0)), Vector3(0.08, 0.08, 1.1), "timber")
+	for k in 16:
+		var a := r.randf() * TAU
+		var rr := 0.4 + r.randf() * 1.1
+		var y := h * (0.62 + r.randf() * 0.38)
+		sph(p + Vector3(cos(a) * rr, y, sin(a) * rr), 0.45 + r.randf() * 0.45, ["leaf", "leaf2", "leaf"][k % 3], 0.8)
 
 func _pine(p: Vector3, h: float) -> void:
 	cy(p, 0.2, h * 0.3, "timber", 0, 6, 0.15)
@@ -704,3 +782,170 @@ func _outskirts() -> void:
 		var a := r.randf() * TAU
 		var dist := 40.0 + r.randf() * 15.0
 		prop(["shrub_03", "shrub_04", "tree_stump_01", "boulder_01"][i % 4], Vector3(cos(a) * dist, -0.25, sin(a) * dist), r.randf() * 360.0, 1.0 + r.randf(), false)
+
+# ============================ trang trí thêm ============================
+func _decor() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 404
+	# dây cờ đuôi nheo ngang phố nam và quảng trường
+	for line in [[Vector3(-3.5, 5.0, 22.0), Vector3(3.5, 5.0, 22.0)], [Vector3(-3.5, 5.2, 34.0), Vector3(3.5, 5.2, 34.0)],
+			[Vector3(-3.5, 4.8, 46.0), Vector3(3.5, 4.8, 46.0)], [Vector3(-SQ, 5.4, 8.0), Vector3(SQ, 5.4, -2.0)]]:
+		var a: Vector3 = line[0]
+		var b: Vector3 = line[1]
+		wires(a, b, 1, 0.5)
+		var n := int(a.distance_to(b) / 0.5)
+		for i in n:
+			var t := (i + 0.5) / n
+			var pp := a.lerp(b, t) - Vector3(0, sin(t * PI) * 0.5 + 0.18, 0)
+			var flag := PrismMesh.new()
+			flag.size = Vector3(0.3, 0.32, 0.01)
+			var yaw := atan2((b - a).x, (b - a).z) + PI * 0.5
+			add(flag, Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, PI), pp), ["awning_r", "paint_white", "awning_b", "paint_yellow"][i % 4])
+	# hộp điện thoại đỏ cạnh quảng trường
+	_phone_box(Vector3(12.4, 0, -10.8), -PI * 0.5)
+	# giỏ hoa treo trên cột đèn
+	for p: Vector3 in [Vector3(-10, 0, -10), Vector3(10, 0, -10), Vector3(-10, 0, 10), Vector3(10, 0, 10)]:
+		for s2: float in [-1.0, 1.0]:
+			var hp := p + Vector3(s2 * 0.45, 2.6, 0)
+			cy(hp, 0.2, 0.18, "timber", 0, 10, 0.25)
+			for k in 7:
+				sph(hp + Vector3(cos(k) * 0.18, 0.22 + (k % 2) * 0.06, sin(k) * 0.18), 0.08, ["flower_r", "flower_y", "leaf"][k % 3])
+	# xe đẩy chợ, thùng, bao tải ở góc quảng trường
+	_cart(Vector3(-9.5, 0, -2.0), 0.4)
+	for k in 5:
+		prop(["Barrel_01", "wooden_crate_02", "wooden_crate_01", "wicker_basket_01", "planter_box_01"][k], Vector3(-12.6 + (k % 3) * 0.7, 0, 5.0 + (k / 3) * 0.8), r.randf() * 360.0, 0.9)
+	# áp phích dán tường, quanh cột
+	for i in 10:
+		var pz := 16.0 + i * 5.0
+		var side := -1.0 if i % 2 else 1.0
+		var px := side * 3.49
+		bx(Vector3(px - 0.005 if side < 0 else px - 0.01, 1.4, pz), Vector3(px + 0.01 if side < 0 else px + 0.005, 2.1, pz + 0.5), "poster")
+		label(["CIRQUE ROSSI\n28 NOV", "VOTEZ BLACKWOOD", "BAL DU SAMEDI", "MISSING\nThomas Hale", "LAIT FRAIS", "FÊTE DE LA MER",
+			"CINÉMA ROXY", "COUVRE-FEU 23H", "RÉCOMPENSE", "MESSE 7H"][i], Vector3(px + side * -0.015, 1.75, pz + 0.25), side * -PI * 0.5 if side > 0 else PI * 0.5, 20, Color(0.2, 0.12, 0.1))
+	# vũng nước + lá rụng trên đá lát
+	for k in 14:
+		var c := CylinderMesh.new()
+		c.top_radius = 0.6
+		c.bottom_radius = 0.6
+		c.height = 0.01
+		var pz := r.randf_range(-12.0, 60.0)
+		var px := r.randf_range(-3.0, 3.0) if pz > 14.0 else r.randf_range(-12.0, 12.0)
+		add(c, Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(1.0 + r.randf(), 1, 0.6)), Vector3(px, 0.006, pz)), "water_t")
+	for k in 120:
+		var pz := r.randf_range(-13.0, 64.0)
+		var px := r.randf_range(-3.3, 3.3) if pz > 14.0 else r.randf_range(-13.0, 13.0)
+		bxf(Transform3D(Basis(Vector3.UP, r.randf() * TAU), Vector3(px, 0.008, pz)), Vector3(0.12, 0.004, 0.18), ["paint_yellow", "awning_r", "timber"][k % 3])
+	# mèo đen trên bậc nhà thờ (khối đơn giản)
+	var cat := Vector3(-1.2, 0.72, -SQ - 1.0)
+	sph(cat, 0.14, "paint_black", 1.3)
+	sph(cat + Vector3(0, 0.2, 0.1), 0.08, "paint_black")
+	for s3: float in [-1.0, 1.0]:
+		var ear := PrismMesh.new()
+		ear.size = Vector3(0.05, 0.06, 0.02)
+		add(ear, Transform3D(Basis(), cat + Vector3(s3 * 0.04, 0.29, 0.1)), "paint_black")
+	# đường ray xe điện cũ + cống thoát nước dọc phố nam
+	for x: float in [-0.7, 0.7]:
+		bx(Vector3(x - 0.03, 0.0, 16.0), Vector3(x + 0.03, 0.012, 68.0), "inox")
+	for s4: float in [-1.0, 1.0]:
+		bx(Vector3(s4 * 3.3 - 0.1, 0.0, 16.0), Vector3(s4 * 3.3 + 0.1, 0.01, 68.0), "stone")
+
+func _phone_box(p: Vector3, yaw: float) -> void:
+	var bs := Basis(Vector3.UP, yaw)
+	bxf(Transform3D(bs, p + Vector3(0, 1.2, 0)), Vector3(0.95, 2.4, 0.95), "phone_red", 1)
+	bxf(Transform3D(bs, p + Vector3(0, 2.5, 0)), Vector3(1.05, 0.2, 1.05), "phone_red")
+	cy(p + Vector3(0, 2.6, 0), 0.5, 0.12, "phone_red", 0, 16, 0.2)
+	for k in 4:
+		var fb := bs * Basis(Vector3.UP, k * PI * 0.5)
+		for row in 6:
+			for col in 3:
+				bxf(Transform3D(fb, p + fb * Vector3(-0.27 + col * 0.27, 0.9 + row * 0.22, 0.48)), Vector3(0.22, 0.18, 0.01), "glass_clear")
+		bxf(Transform3D(fb, p + fb * Vector3(0, 2.25, 0.49)), Vector3(0.7, 0.14, 0.01), "poster")
+		label("TELEPHONE", p + fb * Vector3(0, 2.25, 0.5), yaw + k * PI * 0.5, 22, Color(0.1, 0.1, 0.1))
+	var l := OmniLight3D.new()
+	l.light_color = Color(1, 0.85, 0.6)
+	l.light_energy = 0.4
+	l.omni_range = 2.5
+	l.position = p + Vector3(0, 2.0, 0)
+	add_child(l)
+
+func _cart(p: Vector3, yaw: float) -> void:
+	var bs := Basis(Vector3.UP, yaw)
+	bxf(Transform3D(bs, p + Vector3(0, 0.75, 0)), Vector3(1.6, 0.08, 1.0), "timber", 2)
+	for s5: float in [-1.0, 1.0]:
+		bxf(Transform3D(bs, p + bs * Vector3(0, 0.95, s5 * 0.5)), Vector3(1.6, 0.35, 0.05), "timber")
+		var wh := CylinderMesh.new()
+		wh.top_radius = 0.45
+		wh.bottom_radius = 0.45
+		wh.height = 0.06
+		wh.radial_segments = 14
+		add(wh, Transform3D(bs * Basis(Vector3.RIGHT, PI * 0.5), p + bs * Vector3(0, 0.45, s5 * 0.58)), "timber")
+	bxf(Transform3D(bs * Basis(Vector3.BACK, 0.25), p + bs * Vector3(1.3, 0.6, 0)), Vector3(1.0, 0.05, 0.05), "timber")
+	for k in 9:
+		sph(p + bs * Vector3(-0.6 + (k % 3) * 0.55, 0.9, -0.3 + (k / 3) * 0.3), 0.13, ["flower_r", "paint_yellow", "leaf2"][k % 3])
+	# ô che xe
+	cy(p + Vector3(0, 0.8, 0), 0.025, 1.6, "timber", 0, 6)
+	var um := CylinderMesh.new()
+	um.top_radius = 0.05
+	um.bottom_radius = 1.2
+	um.height = 0.4
+	um.radial_segments = 8
+	add(um, Transform3D(Basis(), p + Vector3(0, 2.55, 0)), "awning_g")
+
+# ============================ đồ vật cốt truyện (mở màn) ============================
+var bus: Node3D
+
+func _story_props() -> void:
+	# chiếc xe buýt cuối ngày ở đầu phố nam
+	bus = Node3D.new()
+	bus.name = "Bus"
+	bus.position = Vector3(1.6, 0, 61.0)
+	add_child(bus)
+	var body := cbox(Vector3(0, 1.45, 0), Vector3(2.3, 2.1, 7.6), Color(0.18, 0.3, 0.26), bus)
+	cbox(Vector3(0, 2.15, 0), Vector3(2.32, 0.5, 7.62), Color(0.85, 0.8, 0.66), bus)
+	cbox(Vector3(0, 2.58, 0), Vector3(2.2, 0.16, 7.4), Color(0.14, 0.24, 0.2), bus)
+	for k in 6:
+		cbox(Vector3(1.16, 1.75, -2.9 + k * 1.15), Vector3(0.02, 0.62, 0.95), Color(1.0, 0.8, 0.5), bus, 0.8)
+		cbox(Vector3(-1.16, 1.75, -2.9 + k * 1.15), Vector3(0.02, 0.62, 0.95), Color(1.0, 0.8, 0.5), bus, 0.8)
+	cbox(Vector3(0, 1.75, -3.81), Vector3(2.0, 0.7, 0.02), Color(0.1, 0.12, 0.14), bus)
+	for s6: float in [-0.75, 0.75]:
+		cbox(Vector3(s6, 0.9, -3.82), Vector3(0.22, 0.22, 0.02), Color(1, 0.9, 0.7), bus, 3.0)
+		cbox(Vector3(s6, 0.9, 3.82), Vector3(0.2, 0.14, 0.02), Color(0.9, 0.1, 0.05), bus, 2.0)
+	for wz: float in [-2.6, 2.4]:
+		for wx: float in [-1.1, 1.1]:
+			var wm := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.5
+			cyl.bottom_radius = 0.5
+			cyl.height = 0.3
+			wm.mesh = cyl
+			wm.material_override = color_mat(Color(0.05, 0.05, 0.05))
+			wm.rotation.z = PI * 0.5
+			wm.position = Vector3(wx, 0.5, wz)
+			bus.add_child(wm)
+	var hl := SpotLight3D.new()
+	hl.light_color = Color(1, 0.9, 0.7)
+	hl.light_energy = 3.0
+	hl.spot_range = 18.0
+	hl.spot_angle = 30.0
+	hl.position = Vector3(0, 1.0, -3.9)
+	bus.add_child(hl)
+	var sign := Label3D.new()
+	sign.text = "VALMONT"
+	sign.font = FONT
+	sign.font_size = 80
+	sign.pixel_size = 0.004
+	sign.modulate = Color(1, 0.9, 0.6)
+	sign.position = Vector3(0, 2.38, -3.83)
+	sign.rotation.y = PI
+	bus.add_child(sign)
+	# cột mốc tên thị trấn
+	bx(Vector3(-3.2, 0, 63.0), Vector3(-2.8, 1.4, 63.3), "stone", 2)
+	label("VALMONT-SUR-AURE\n— 1 —", Vector3(-3.0, 1.0, 62.98), PI, 26, Color(0.15, 0.12, 0.1))
+	# tương tác: bảng thông báo, cửa quán trọ, bà Martha (đặt bằng Director)
+	trigger("NoticeBoard", Vector3(-4.5, 0, -8.6), "Xem", 2.3)
+	var door := Node3D.new()
+	door.name = "InnDoor"
+	door.position = Vector3(-14.0, 0, 0.0)
+	add_child(door)
+	zone(Vector3(0, 1.0, 15.5), Vector3(7.0, 2.0, 2.0), [], "reached_square")
+	zone(Vector3(-18.5, 1.0, 0.0), Vector3(6.0, 2.0, 7.0), [], "entered_inn")

@@ -2,6 +2,16 @@ class_name ItemDB
 ## Kho dữ liệu đồ vật: thêm đồ mới chỉ cần thêm một dòng ở đây.
 
 const ITEMS := {
+	"sketchbook": {
+		"name": "Sổ ký hoạ của Lena",
+		"desc": "Chín gương mặt người Valmont vẽ bằng bút chì, một bông hoa khô kẹp giữa, và một trang vẽ quầy quán trọ The Crooked Lantern có ghi: \"nhà của mình ở đây\". Mảnh giấy kẹp trong sổ: \"Đừng tin chiếc đồng hồ.\"",
+		"icon": "res://assets/icons/letter.png",
+	},
+	"telegram": {
+		"name": "Bức điện của cảnh sát Valmont",
+		"desc": "\"KHÔNG CÓ AI TÊN LENA MORROW TỪNG ĐĂNG KÝ Ở ĐÂY. DUVAL.\" — Nhưng mọi lá thư của Lena đều đóng dấu bưu điện Valmont.",
+		"icon": "res://assets/icons/letter.png",
+	},
 	"envelope": {
 		"name": "Phong bì không ký tên",
 		"desc": "Gửi đến Sài Gòn tuần trước. Bên trong là ảnh chị Lena — chụp năm 1953, nhưng chị không già đi một ngày nào. Mặt sau: \"Đến biệt thự Lumière trước đêm trăng tròn.\"",

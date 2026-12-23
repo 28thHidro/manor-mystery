@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/fps_label.gd" id="5_fps"]
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="6_hud"]
 [ext_resource type="Script" path="res://scripts/world/town/town.gd" id="8_dress"]
+[ext_resource type="Script" path="res://scripts/world/town/town_intro.gd" id="9_dir"]
+[ext_resource type="PackedScene" path="res://scenes/npc_martha.tscn" id="10_martha"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.05, 0.07, 0.16, 1)
@@ -66,7 +68,7 @@ directional_shadow_max_distance = 40.0
 script = ExtResource("8_dress")
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.05, 10.0)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.05, 57.5)
 
 [node name="CameraRig" type="Node3D" parent="." node_paths=PackedStringArray("target")]
 script = ExtResource("4_cam")
@@ -80,6 +82,15 @@ margin = 0.1
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D"]
 fov = 50.0
+
+[node name="Martha" parent="." instance=ExtResource("10_martha")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.6, 0, 0.4)
+
+[node name="Director" type="Node" parent="." node_paths=PackedStringArray("player", "camera_rig", "martha")]
+script = ExtResource("9_dir")
+player = NodePath("../Player")
+camera_rig = NodePath("../CameraRig")
+martha = NodePath("../Martha")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 script = ExtResource("6_hud")

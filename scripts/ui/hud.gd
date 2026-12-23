@@ -58,6 +58,7 @@ var dialogue: Control
 var pages: Control
 var map_view: Control
 var map_btn: Control
+var map_enabled := true
 var sound_btn: Control
 var room_label: Label
 
@@ -419,7 +420,7 @@ func _update_buttons() -> void:
 			action_btn.text = f.prompt
 	action_btn.visible = focus_ok and not blocking
 	bag_btn.visible = not blocking
-	map_btn.visible = not blocking
+	map_btn.visible = map_enabled and not blocking
 	sound_btn.visible = not blocking
 	obj_box.visible = GameState.objective_text != "" and not blocking
 
