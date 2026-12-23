@@ -38,9 +38,9 @@ jobs:
           set -e
           mkdir -p ~/godot
           cd ~/godot
-          curl -sfL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          curl -fL --retry 8 --retry-all-errors --retry-delay 5 -C - -o godot.zip -s -S "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
           unzip -q godot.zip && rm godot.zip
-          curl -sfL -o tpl.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          for i in 1 2 3 4 5; do curl -fL --retry 8 --retry-all-errors --retry-delay 5 -C - -o tpl.tpz -s -S "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" && break; sleep 10; done
           unzip -q tpl.tpz "templates/ios.zip" "templates/version.txt"
           T="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$T"
