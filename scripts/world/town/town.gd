@@ -28,6 +28,34 @@ func _ready() -> void:
 	_story_props()
 	_outskirts()
 	_commit_meshes()
+	if not OS.has_feature("web"):
+		_high_quality.call_deferred()
+
+## Bản app (iPhone / PC) dư sức hơn web: bật thêm bóng đổ, phản chiếu, mặt đá ướt, glow.
+func _high_quality() -> void:
+	for l in find_children("*", "OmniLight3D", true, false):
+		var o := l as OmniLight3D
+		if o.light_energy >= 0.9 and o.omni_range >= 6.0:
+			o.shadow_enabled = true
+			o.shadow_blur = 1.5
+	for k in ["cobble", "cobble2"]:
+		var mt := m(k) as StandardMaterial3D
+		mt.roughness_texture = null
+		mt.roughness = 0.42
+		mt.metallic_specular = 0.6
+	for c: Vector3 in [Vector3(0, 3, 0), Vector3(0, 3, 40)]:
+		var rp := ReflectionProbe.new()
+		rp.size = Vector3(30, 12, 30) if c.z == 0 else Vector3(8, 10, 50)
+		rp.position = c
+		rp.box_projection = true
+		rp.update_mode = ReflectionProbe.UPDATE_ONCE
+		rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		add_child(rp)
+	var we := get_parent().find_child("WorldEnvironment", false, false) as WorldEnvironment
+	if we and we.environment:
+		we.environment.glow_enabled = true
+		we.environment.glow_intensity = 0.7
+		we.environment.glow_bloom = 0.05
 
 # ============================ vật liệu ============================
 func m(name: String) -> Material:

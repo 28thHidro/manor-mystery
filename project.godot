@@ -30,7 +30,6 @@ window/handheld/orientation=0
 theme/custom_font="res://assets/fonts/BeVietnamPro-Medium.ttf"
 
 common/auto_focus_strategy=1
-theme/custom_font="res://assets/fonts/Lora.ttf"
 theme/default_font_size=18
 
 [input]
@@ -141,3 +140,10 @@ rendering_device/driver.windows="d3d12"
 renderer/rendering_method="mobile"
 lights_and_shadows/multi_bounce_occlusion/enabled=true
 anti_aliasing/quality/use_debanding=true
+anti_aliasing/quality/msaa_3d.ios=2
+lights_and_shadows/directional_shadow/size.ios=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.ios=3
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality.ios=3
+lights_and_shadows/positional_shadow/atlas_size.ios=8192
+scaling_3d/scale.ios=1.0
+anisotropic_filtering_level.ios=4
