@@ -28,8 +28,6 @@ func _ready() -> void:
 	_story_props()
 	_outskirts()
 	_commit_meshes()
-	for c in get_children():
-		_stylize_tree(c)
 
 # ============================ vật liệu ============================
 func m(name: String) -> Material:
@@ -72,9 +70,20 @@ func m(name: String) -> Material:
 		mt.uv1_triplanar_sharpness = 8.0
 		mt.uv1_scale = Vector3.ONE * a[1]
 		mt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		BUILDER.stylize(mt)
 		_mats[name] = mt
 		return mt
+	if name == "leafcard":
+		var lm := StandardMaterial3D.new()
+		lm.albedo_texture = load(VT % "leafcard")
+		lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		lm.alpha_scissor_threshold = 0.4
+		lm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		lm.roughness = 0.85
+		lm.backlight_enabled = true
+		lm.backlight = Color(0.25, 0.35, 0.15)
+		lm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_mats[name] = lm
+		return lm
 	var cols := {"paint_white": Color(0.88, 0.87, 0.82), "paint_green": Color(0.16, 0.32, 0.24), "paint_blue": Color(0.2, 0.3, 0.45),
 		"paint_red": Color(0.48, 0.12, 0.1), "paint_black": Color(0.08, 0.08, 0.09), "paint_yellow": Color(0.7, 0.56, 0.2),
 		"glass_dark": Color(0.08, 0.1, 0.13), "awning_r": Color(0.55, 0.12, 0.12), "awning_g": Color(0.15, 0.35, 0.25),
@@ -95,7 +104,6 @@ func m(name: String) -> Material:
 		if name == "water_t":
 			c.roughness = 0.05
 			c.metallic = 0.3
-		BUILDER.stylize(c)
 		_mats[name] = c
 		return c
 	return super.m(name)
@@ -159,12 +167,21 @@ func llight(local: Vector3, col: Color, energy: float, rng: float, shadow := fal
 	l.position = T * local
 	add_child(l)
 
-func lwindow_glow(local: Vector3, w: float, h: float, col: Color) -> void:
+var _glow_mats := {}
+func lwindow_glow(local: Vector3, w: float, h: float, col: Color, tex := "") -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(w, h)
 	var mi := MeshInstance3D.new()
 	mi.mesh = q
-	mi.material_override = color_mat(col * 0.8, 0.5, 0.45)
+	if tex == "":
+		tex = "room_%d" % (_rng.randi() % (4 if col.r > col.b else 6))
+	if not _glow_mats.has(tex):
+		var gm := StandardMaterial3D.new()
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.albedo_texture = load(VT % tex)
+		gm.albedo_color = Color(0.9, 0.9, 0.9)
+		_glow_mats[tex] = gm
+	mi.material_override = _glow_mats[tex]
 	mi.transform = T * Transform3D(Basis(), local)
 	add_child(mi)
 
@@ -487,16 +504,7 @@ func _house(p: Vector3, yaw: float, w: float, floors: int, style := "", sign_txt
 		lb(Vector3(sx0 - 0.15, 0.5, 0.0), Vector3(sx1 + 0.15, 3.0, 0.14), shutter)            # khung gỗ sơn
 		lb(Vector3(sx0, 0.6, 0.0), Vector3(sx1, 2.55, 0.15), "glass_dark")
 		if not enterable:
-			lwindow_glow(Vector3((sx0 + sx1) * 0.5 - 0.0, 1.55, 0.155), sx1 - sx0 - 0.2, 1.8, lit_col * 0.75)
-			# bóng kệ hàng sau kính
-			for k in 3:
-				lb(Vector3(sx0 + 0.1, 0.95 + k * 0.5, 0.156), Vector3(sx1 - 0.1, 0.99 + k * 0.5, 0.158), "paint_black")
-				var x := sx0 + 0.2
-				while x < sx1 - 0.3:
-					var hh := 0.12 + fmod(x * 3.7 + k, 0.2)
-					lb(Vector3(x, 0.99 + k * 0.5, 0.156), Vector3(x + 0.12 + fmod(x, 0.1), 0.99 + k * 0.5 + hh, 0.158), "paint_black")
-					x += 0.3 + fmod(x * 1.3, 0.15)
-			llight(Vector3(w * 0.5, 1.8, 1.3), lit_col, 0.55, 5.0)
+			lwindow_glow(Vector3((sx0 + sx1) * 0.5 - 0.0, 1.55, 0.155), sx1 - sx0 - 0.2, 1.8, lit_col, "shop_%d" % (_rng.randi() % 4))
 		var mull := maxi(2, int((sx1 - sx0) / 0.9))
 		for i in mull + 1:
 			var x := lerpf(sx0, sx1, float(i) / mull)
@@ -720,19 +728,28 @@ func _square_props() -> void:
 		add_child(b)
 
 func _tree_round(p: Vector3, h: float) -> void:
+	# cây lá rộng: thân thuôn, cành chĩa lên, tán gồm nhiều tấm lá đan chéo (không còn khối cầu)
 	var r := RandomNumberGenerator.new()
 	r.seed = int(p.x * 13.0 + p.z * 7.0)
-	cy(p, 0.2, h * 0.55, "timber", 2, 8, 0.14)
-	for k in 4:
-		var a := k * TAU / 4.0 + r.randf()
-		var d := Vector3(cos(a), 0, sin(a))
-		var bs := Basis.looking_at((d + Vector3(0, 1.2, 0)).normalized(), Vector3.RIGHT)
-		bxf(Transform3D(bs, p + Vector3(0, h * 0.55, 0) + d * 0.35 + Vector3(0, 0.4, 0)), Vector3(0.08, 0.08, 1.1), "timber")
-	for k in 16:
-		var a := r.randf() * TAU
-		var rr := 0.4 + r.randf() * 1.1
-		var y := h * (0.62 + r.randf() * 0.38)
-		sph(p + Vector3(cos(a) * rr, y, sin(a) * rr), 0.45 + r.randf() * 0.45, ["leaf", "leaf2", "leaf"][k % 3], 0.8)
+	var trunk_h := h * 0.5
+	cy(p, 0.2, trunk_h, "timber", 2, 10, 0.13)
+	var crown := p + Vector3(0, h * 0.72, 0)
+	for k in 5:
+		var a := k * TAU / 5.0 + r.randf() * 0.5
+		var d := Vector3(cos(a), 1.1 + r.randf() * 0.4, sin(a)).normalized()
+		var length := 1.2 + r.randf() * 0.6
+		var bs := Basis.looking_at(d, Vector3.RIGHT if absf(d.y) > 0.9 else Vector3.UP)
+		bxf(Transform3D(bs, p + Vector3(0, trunk_h - 0.1, 0) + d * length * 0.5), Vector3(0.07, 0.07, length), "timber")
+	for k in 34:
+		var u := r.randf() * TAU
+		var v := r.randf_range(-0.6, 1.0)
+		var rad := sqrt(r.randf())
+		var off := Vector3(cos(u) * 1.5 * rad, v * 1.1, sin(u) * 1.5 * rad)
+		var q := QuadMesh.new()
+		var sz := r.randf_range(1.1, 1.8)
+		q.size = Vector2(sz, sz)
+		var bs := Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.RIGHT, r.randf_range(-0.9, 0.9))
+		add(q, Transform3D(bs, crown + off), "leafcard")
 
 func _pine(p: Vector3, h: float) -> void:
 	cy(p, 0.2, h * 0.3, "timber", 0, 6, 0.15)

@@ -175,6 +175,8 @@ func _build_bag_button() -> void:
 	bag_btn.radius = 32.0
 	bag_btn.font_size = 16
 	bag_btn.text = "Túi đồ"
+	bag_btn.icon = preload("res://assets/icons/ui/bag.png")
+	bag_btn.caption = true
 	add_child(bag_btn)
 	_place(bag_btn, Vector2(1, 0), Vector2(-32 * 2 - 40, 30))
 	bag_btn.pressed.connect(_open_inventory)
@@ -184,18 +186,21 @@ func _build_map_button() -> void:
 	map_btn.radius = 32.0
 	map_btn.font_size = 16
 	map_btn.text = "Bản đồ"
+	map_btn.icon = preload("res://assets/icons/ui/map.png")
+	map_btn.caption = true
 	add_child(map_btn)
 	_place(map_btn, Vector2(1, 0), Vector2(-32 * 4 - 56, 30))
 	map_btn.pressed.connect(_open_map)
 	sound_btn = TouchButton.new()
 	sound_btn.radius = 24.0
 	sound_btn.font_size = 13
-	sound_btn.text = "Tiếng: Bật"
+	sound_btn.text = ""
+	sound_btn.icon = preload("res://assets/icons/ui/sound_on.png")
 	add_child(sound_btn)
 	_place(sound_btn, Vector2(1, 0), Vector2(-32 * 7 - 56, 30))
 	sound_btn.pressed.connect(func():
 		GameState.set_muted(not GameState.muted)
-		sound_btn.text = "Tiếng: Tắt" if GameState.muted else "Tiếng: Bật")
+		sound_btn.icon = preload("res://assets/icons/ui/sound_off.png") if GameState.muted else preload("res://assets/icons/ui/sound_on.png"))
 
 var _bars: Array[ColorRect] = []
 
@@ -232,7 +237,7 @@ func _on_cinematic(on: bool) -> void:
 
 func _build_room_label() -> void:
 	room_label = _label(30, TEXT)
-	room_label.add_theme_font_override("font", preload("res://assets/fonts/DancingScript.ttf"))
+	room_label.add_theme_font_override("font", preload("res://assets/fonts/CrimsonPro.ttf"))
 	room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(room_label)
 	room_label.anchor_left = 0.25

@@ -5,7 +5,7 @@ extends Control
 signal closed
 
 const ACCENT := Color(1.0, 0.86, 0.62)
-const HAND_FONT := preload("res://assets/fonts/DancingScript.ttf")
+const HAND_FONT := preload("res://assets/fonts/CrimsonPro.ttf")
 
 var _card := {}
 var _t := 0.0

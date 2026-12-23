@@ -1,0 +1,2 @@
+- Be Vietnam Pro (Medium) — Be Vietnam Pro Project Authors, SIL Open Font License 1.1 (github.com/google/fonts)
+- Crimson Pro — The Crimson Pro Project Authors, SIL Open Font License 1.1 (github.com/google/fonts)
