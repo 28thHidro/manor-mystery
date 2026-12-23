@@ -1,0 +1,89 @@
+name: Build iOS (.ipa chưa ký)
+
+# Chỉ chạy khi bấm "Run workflow" trong tab Actions. Máy Mac ảo của GitHub đóng gói game
+# thành Valmont.ipa (chưa ký) và lưu thành artifact để tải về. Không ghi gì vào kho.
+# Cài vào iPhone bằng Sideloadly / AltStore (đăng nhập Apple ID).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot + export templates
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/Library/Application Support/Godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-ios
+
+      - name: Download Godot (macOS) + iOS export template
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p ~/godot
+          cd ~/godot
+          curl -sfL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_macos.universal.zip"
+          unzip -q godot.zip && rm godot.zip
+          curl -sfL -o tpl.tpz "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q tpl.tpz "templates/ios.zip" "templates/version.txt"
+          T="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$T"
+          mv templates/ios.zip templates/version.txt "$T/"
+          rm -rf tpl.tpz templates
+
+      - name: Import assets
+        run: |
+          G=~/godot/Godot.app/Contents/MacOS/Godot
+          $G --headless --path . --import || true
+
+      - name: Export Xcode project
+        run: |
+          mkdir -p export/ios
+          touch export/.gdignore
+          G=~/godot/Godot.app/Contents/MacOS/Godot
+          $G --headless --path . --export-release "iOS" export/ios/Valmont.ipa 2>&1 | tee export.log
+          test -d export/ios/Valmont.xcodeproj
+
+      - name: Build app (no signing)
+        working-directory: export/ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Valmont.xcodeproj -scheme Valmont -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee ../../xcode.log | tail -40
+          APP=$(find build/Build/Products -name "*.app" -maxdepth 2 | head -1)
+          echo "App: $APP"
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -qry ../../Valmont.ipa Payload
+          ls -la ../../Valmont.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Valmont-ipa
+          path: Valmont.ipa
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-build-logs
+          path: |
+            export.log
+            xcode.log
