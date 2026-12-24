@@ -45,39 +45,49 @@ func _ready() -> void:
 	visible = false
 	# phụ đề giữa dưới màn hình, không khung
 	panel = PanelContainer.new()
-	var clear := StyleBoxEmpty.new()
-	panel.add_theme_stylebox_override("panel", clear)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.04, 0.035, 0.03, 0.62)
+	back.set_corner_radius_all(4)
+	back.content_margin_left = 18
+	back.content_margin_right = 18
+	back.content_margin_top = 10
+	back.content_margin_bottom = 8
+	back.border_color = Color(0.72, 0.34, 0.23, 0.9)
+	back.border_width_left = 3
+	panel.add_theme_stylebox_override("panel", back)
 	add_child(panel)
-	panel.anchor_left = 0.14
-	panel.anchor_right = 0.86
+	panel.anchor_left = 0.06
+	panel.anchor_right = 0.58
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
-	panel.offset_bottom = -58
+	panel.offset_bottom = -88
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	panel.add_child(v)
 	speaker_lbl = _label(17, Color(1.0, 0.68, 0.45))
 	speaker_lbl.add_theme_font_override("font", SERIF)
-	speaker_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	speaker_lbl.uppercase = true
 	v.add_child(speaker_lbl)
 	text_lbl = _label(24, TEXT)
 	text_lbl.add_theme_font_override("font", SERIF)
-	text_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text_lbl.add_theme_constant_override("shadow_outline_size", 6)
 	text_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	v.add_child(text_lbl)
-	# lựa chọn: ngay dưới phụ đề, ở giữa, có ô số
-	choice_box = VBoxContainer.new()
-	choice_box.add_theme_constant_override("separation", 6)
-	v.add_child(choice_box)
-	choice_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	hint_lbl = _label(13, Color(TEXT, 0.45))
-	hint_lbl.text = "Chạm để tiếp tục"
-	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_lbl.text = "chạm để nghe tiếp ›"
 	v.add_child(hint_lbl)
+	# lựa chọn: những mẩu giấy trong sổ tay của Leon, xếp bên phải
+	choice_box = VBoxContainer.new()
+	choice_box.add_theme_constant_override("separation", 8)
+	choice_box.alignment = BoxContainer.ALIGNMENT_END
+	add_child(choice_box)
+	choice_box.anchor_left = 0.62
+	choice_box.anchor_right = 0.96
+	choice_box.anchor_top = 0.25
+	choice_box.anchor_bottom = 1.0
+	choice_box.offset_bottom = -88
 	_voice = AudioStreamPlayer.new()
 	_voice.bus = "SFX"
 	add_child(_voice)
@@ -145,9 +155,12 @@ func _go(id: String) -> void:
 	line_shown.emit(_node)
 	_voice.stop()
 	var vp: String = _node.get("voice", GameState.voice_for(txt))
+	_has_voice = false
+	_last_chars = 0
 	if vp != "" and ResourceLoader.exists(vp):
 		_voice.stream = load(vp)
 		_voice.play()
+		_has_voice = true
 	if _typing:
 		_typing.kill()
 	_typing = create_tween()
@@ -167,52 +180,83 @@ func _after_typed() -> void:
 	else:
 		hint_lbl.modulate.a = 1.0
 
+const PAPER := Color(0.94, 0.9, 0.8)
+const INK := Color(0.23, 0.165, 0.118)
+const RUST := Color(0.72, 0.34, 0.23)
+const NUMS := ["I", "II", "III", "IV", "V", "VI"]
+
 func _choice_style(on: bool) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.55, 0.3, 0.2, 0.85) if on else Color(0.06, 0.04, 0.04, 0.78)
-	sb.border_color = Color(0.92, 0.55, 0.36, 0.9 if on else 0.35)
-	sb.border_width_bottom = 1
-	sb.content_margin_left = 14
-	sb.content_margin_right = 22
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
+	sb.bg_color = Color(PAPER, 0.97 if on else 0.86)
+	sb.border_color = RUST
+	sb.border_width_left = 5 if on else 0
+	sb.content_margin_left = 14 if on else 19
+	sb.content_margin_right = 16
+	sb.content_margin_top = 7
+	sb.content_margin_bottom = 7
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(3, 4)
 	return sb
 
 func _show_choices() -> void:
 	_clear_choices()
 	_sel = 0
 	var i := 0
+	var title := _label(13, Color(TEXT, 0.7))
+	title.text = "LEON SẼ NÓI…"
+	title.add_theme_font_override("font", SERIF)
+	choice_box.add_child(title)
+	_choice_btns.append([title, null])
 	for ch in _node["choices"]:
 		if ch.has("requires") and not GameState.get_flag(ch["requires"]):
 			continue     # lựa chọn chỉ hiện khi đã biết điều gì đó
 		var b := PanelContainer.new()
 		b.add_theme_stylebox_override("panel", _choice_style(i == 0))
 		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 12)
+		h.add_theme_constant_override("separation", 10)
 		b.add_child(h)
-		var num := _label(14, TEXT)
-		num.text = str(i + 1)
-		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		num.custom_minimum_size = Vector2(22, 22)
-		var nb := PanelContainer.new()
-		var ns := StyleBoxFlat.new()
-		ns.bg_color = Color(0, 0, 0, 0)
-		ns.border_color = Color(TEXT, 0.7)
-		ns.set_border_width_all(1)
-		nb.add_theme_stylebox_override("panel", ns)
-		nb.add_child(num)
-		h.add_child(nb)
-		var l := _label(19, TEXT)
+		var num := Label.new()
+		num.text = NUMS[mini(i, NUMS.size() - 1)] + "."
+		num.add_theme_font_override("font", SERIF)
+		num.add_theme_font_size_override("font_size", 15)
+		num.add_theme_color_override("font_color", RUST)
+		num.custom_minimum_size.x = 26
+		h.add_child(num)
+		var l := Label.new()
 		l.add_theme_font_override("font", SERIF)
+		l.add_theme_font_size_override("font_size", 19)
+		l.add_theme_color_override("font_color", INK)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.text = ch["text"]
 		h.add_child(l)
 		choice_box.add_child(b)
 		_ignore(b)
 		b.modulate.a = 0.0
-		create_tween().tween_property(b, "modulate:a", 1.0, 0.25).set_delay(0.08 * i)
+		b.position.x += 30
+		create_tween().tween_property(b, "modulate:a", 1.0, 0.25).set_delay(0.09 * i)
 		_choice_btns.append([b, ch])
 		i += 1
+	title.modulate.a = 0.0
+	create_tween().tween_property(title, "modulate:a", 1.0, 0.3)
+	# mục đầu là tiêu đề, không chọn được
+	_choice_btns.pop_front()
+	_header = title
 	hint_lbl.modulate.a = 0.0
+
+var _header: Control
+var _has_voice := false
+var _last_chars := 0
+
+func _process(_d: float) -> void:
+	# mỗi 3 chữ hiện ra thì nhân vật "nói" một âm tiết
+	if not visible or _has_voice or text_lbl.visible_ratio >= 1.0:
+		return
+	var c := int(text_lbl.visible_ratio * text_lbl.text.length())
+	if c - _last_chars >= 3:
+		_last_chars = c
+		GameState.babble_tick(speaker_lbl.text if speaker_lbl.visible else "")
 
 func _highlight(k: int) -> void:
 	_sel = clampi(k, 0, _choice_btns.size() - 1)
@@ -223,6 +267,9 @@ func _clear_choices() -> void:
 	for c in _choice_btns:
 		(c[0] as Control).queue_free()
 	_choice_btns.clear()
+	if _header:
+		_header.queue_free()
+		_header = null
 
 func choose(index: int) -> void:
 	if index < 0 or index >= _choice_btns.size():

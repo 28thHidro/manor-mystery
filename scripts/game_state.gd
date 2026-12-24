@@ -115,6 +115,53 @@ func stop_voice() -> void:
 	if _voice_player:
 		_voice_player.stop()
 
+# ---- Giọng lầm rầm theo nhân vật (khi chưa có file lồng tiếng thật) ----
+const BABBLE_VOICES := {"Leon": "leon", "Martha Greaves": "martha", "Martha": "martha", "Lena": "lena", "Bác tài": "driver"}
+var _babble_players: Array = []
+var _babble_cache := {}
+var _babble_i := 0
+
+func babble_voice(speaker: String) -> String:
+	if speaker == "" or speaker == "Người kể chuyện":
+		return ""
+	return BABBLE_VOICES.get(speaker, "woman" if speaker.ends_with("a") else "man")
+
+func babble_tick(speaker: String) -> void:
+	var v := babble_voice(speaker)
+	if v == "" or muted:
+		return
+	_ensure_buses()
+	if _babble_players.is_empty():
+		for k in 3:
+			var p := AudioStreamPlayer.new()
+			p.bus = "SFX"
+			p.volume_db = -9.0
+			add_child(p)
+			_babble_players.append(p)
+	if not _babble_cache.has(v):
+		var arr := []
+		for k in 6:
+			var path := "res://assets/audio/babble/%s_%d.wav" % [v, k]
+			if ResourceLoader.exists(path):
+				arr.append(load(path))
+		_babble_cache[v] = arr
+	var arr: Array = _babble_cache[v]
+	if arr.is_empty():
+		return
+	var pl: AudioStreamPlayer = _babble_players[_babble_i % _babble_players.size()]
+	_babble_i += 1
+	pl.stream = arr[randi() % arr.size()]
+	pl.pitch_scale = randf_range(0.93, 1.09)
+	pl.play()
+
+## Phát lầm rầm cho cả câu (phụ đề người dẫn chuyện) trong khoảng thời gian câu hiện ra
+func babble_line(speaker: String, text: String) -> void:
+	if babble_voice(speaker) == "":
+		return
+	var n := clampi(text.length() / 4, 3, 26)
+	for k in n:
+		get_tree().create_timer(0.1 + k * 0.11).timeout.connect(babble_tick.bind(speaker))
+
 func narrate(lines: Array) -> void:
 	var parsed := []
 	for l in lines:

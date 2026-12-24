@@ -498,7 +498,10 @@ func _next_narration() -> void:
 	narr_label.modulate.a = 0.0
 	var tw := create_tween()
 	tw.tween_property(narr_label, "modulate:a", 1.0, 0.3)
-	_narr_time = maxf(1.6 + text.length() / 16.0, GameState.play_voice(text) + 0.4)
+	var vlen := GameState.play_voice(text)
+	if vlen <= 0.0:
+		GameState.babble_line(speaker, text)
+	_narr_time = maxf(1.6 + text.length() / 16.0, vlen + 0.4)
 
 # ---------- Nhiệm vụ ----------
 func _on_objective(text: String, target: Node3D) -> void:

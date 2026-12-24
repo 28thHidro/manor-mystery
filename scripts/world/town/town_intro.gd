@@ -77,9 +77,9 @@ func _begin_story() -> void:
 	GameState.show_story_pages([
 		{"title": "London, 20 tháng 11 năm 1953",
 			"text": "Ba tuần sau khi Lena ngừng viết thư, một bưu kiện mỏng được nhét qua khe cửa căn hộ của Leon.\n\nBên trong là cuốn sổ ký hoạ của em gái anh: chín gương mặt lạ, vẽ bằng bút chì, ký tên \"Valmont\"."},
-		{"title": "Mảnh giấy kẹp giữa sổ",
+		{"title": "Mảnh giấy kẹp giữa sổ", "style": "letter",
 			"text": "\"Nếu anh đọc được thư này, đừng tin chiếc đồng hồ.\nỞ đây ai cũng nói dối.\n— L.\""},
-		{"title": "Bức điện trả lời",
+		{"title": "Bức điện trả lời", "style": "telegram",
 			"text": "Leon đánh điện cho đồn cảnh sát Valmont. Câu trả lời đến sau một ngày:\n\nKHÔNG CÓ AI TÊN LENA MORROW TỪNG ĐĂNG KÝ Ở ĐÂY. DUVAL.\n\nNhưng suốt hai tháng qua, mọi lá thư của Lena đều đóng dấu bưu điện Valmont."},
 		{"title": "Bờ biển miền Nam nước Pháp, ba ngày sau",
 			"text": "Chuyến xe buýt cuối ngày chở Leon qua những rặng ô liu và đồi bách. Càng gần biển, hành khách càng xuống hết.\n\nKhi xe dừng lại, chỉ còn mình anh."},

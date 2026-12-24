@@ -1,11 +1,12 @@
 shader_type spatial;
-// Bóng người trong ký ức: sáng viền, trong suốt, cộng sáng
-render_mode unshaded, blend_add, depth_draw_never, cull_back;
-uniform vec4 glow : source_color = vec4(1.0, 0.82, 0.55, 1.0);
+// Lena trong ký ức: tô bằng màu khoá để lớp ký hoạ đổi thành màu nước đỏ
+render_mode unshaded, cull_back;
 uniform float strength = 1.0;
 
 void fragment() {
-	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
-	float flick = 0.9 + 0.1 * sin(TIME * 7.0 + VERTEX.y * 3.0);
-	ALBEDO = glow.rgb * (0.07 + rim * 1.9) * strength * flick;
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
+	ALBEDO = vec3(1.0, 0.0, 1.0) * (0.55 + 0.45 * rim);
+	float n = fract(sin(dot(floor(FRAGCOORD.xy / 3.0), vec2(12.9898, 78.233))) * 43758.5453);
+	ALPHA = step(n, strength);
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
 }
