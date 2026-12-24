@@ -33,6 +33,8 @@ func _show() -> void:
 	_t = 0.0
 	var p: Dictionary = _pages[_i]
 	_tex = load(p["image"]) if p.has("image") else null
+	GameState.stop_voice()
+	GameState.play_voice(str(p.get("text", "")))
 	queue_redraw()
 
 func _process(delta: float) -> void:
@@ -62,6 +64,7 @@ func _next() -> void:
 		return
 	_i += 1
 	if _i >= _pages.size():
+		GameState.stop_voice()
 		visible = false
 		finished.emit()
 	else:

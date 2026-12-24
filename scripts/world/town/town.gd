@@ -34,6 +34,7 @@ func _ready() -> void:
 		_harbor()
 		_climbers()
 		_golden_hour.call_deferred()
+	_side_dressing()
 	_commit_meshes()
 	if not OS.has_feature("web"):
 		_high_quality.call_deferred()
@@ -116,6 +117,15 @@ func m(name: String) -> Material:
 		mt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_mats[name] = mt
 		return mt
+	if name in ["grime_top", "grime_base"]:
+		var gm := StandardMaterial3D.new()
+		gm.albedo_texture = load(VT % name)
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.roughness = 1.0
+		gm.render_priority = 1
+		gm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_mats[name] = gm
+		return gm
 	if name in ["leafcard", "bougainvillea", "olive", "cypress"]:
 		var lm := StandardMaterial3D.new()
 		lm.albedo_texture = load(VT % name)
@@ -162,18 +172,22 @@ func lb(mn: Vector3, mx: Vector3, mat_name: String, solid := 0) -> void:
 		return
 	bxf(Transform3D(T.basis, T * ((mn + mx) * 0.5)), size, mat_name, solid)
 
-func lprism(pts: PackedVector2Array, x0: float, x1: float, mat_name: String) -> void:
+func lprism(pts: PackedVector2Array, x0: float, x1: float, mat_name: String, cap_mat := "") -> void:
 	var tmp := SurfaceTool.new()
 	tmp.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cap := tmp
+	if cap_mat != "":
+		cap = SurfaceTool.new()
+		cap.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := pts.size()
 	var verts := func(x: float, p: Vector2) -> Vector3:
 		return T * Vector3(x, p.y, p.x)
 	for i in range(1, n - 1):
 		for t in [[0, i, i + 1, x1, 1.0], [0, i + 1, i, x0, -1.0]]:
 			for k in [t[0], t[1], t[2]]:
-				tmp.set_normal(T.basis * Vector3(t[4], 0, 0))
-				tmp.set_uv(pts[k])
-				tmp.add_vertex(verts.call(t[3], pts[k]))
+				cap.set_normal(T.basis * Vector3(t[4], 0, 0))
+				cap.set_uv(pts[k])
+				cap.add_vertex(verts.call(t[3], pts[k]))
 	for i in n:
 		var a := pts[i]
 		var b := pts[(i + 1) % n]
@@ -195,6 +209,14 @@ func lprism(pts: PackedVector2Array, x0: float, x1: float, mat_name: String) -> 
 		(mt as BaseMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi.material_override = mt
 	add_child(mi)
+	if cap_mat != "":
+		# đầu hồi: dùng lưới gộp chung theo vật liệu tường (vân tam phẳng tự khớp)
+		if not _st.has(cap_mat):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			_st[cap_mat] = st
+		cap.generate_tangents()
+		_st[cap_mat].append_from(cap.commit(), 0, Transform3D())
 
 func lprop(id: String, local: Vector3, yaw_deg := 0.0, scale := 1.0, solid := true, ground := true) -> Node3D:
 	var yaw0 := T.basis.get_euler().y
@@ -592,7 +614,10 @@ func _house(p: Vector3, yaw: float, w: float, floors: int, style := "", sign_txt
 	if mediterranean:
 		roof = "terracotta" if _rng.randf() < 0.85 else "tile_roof"
 	var rh := 3.2 + _rng.randf() * 1.6
-	lprism(PackedVector2Array([Vector2(0.45, top - 0.05), Vector2(-depth - 0.45, top - 0.05), Vector2(-depth * 0.5, top + rh)]), -0.15, w + 0.15, roof)
+	lprism(PackedVector2Array([Vector2(0.45, top - 0.05), Vector2(-depth - 0.45, top - 0.05), Vector2(-depth * 0.5, top + rh)]), -0.15, w + 0.15, roof, wall)
+	_houses.append({"T": T, "w": w, "depth": depth, "top": top, "rh": rh, "floors": floors, "fh": fh,
+		"shutter": shutter, "trim": trim, "lit": lit_col, "wall": wall, "simple": simple})
+	_weather(w, top, floors, fh, style, shop)
 	# cửa sổ mái
 	if not simple and _rng.randf() < 0.7:
 		var dxm := w * 0.5
@@ -614,6 +639,130 @@ func _house(p: Vector3, yaw: float, w: float, floors: int, style := "", sign_txt
 	if not simple and _rng.randf() < 0.35:
 		lprop("Lantern_01", Vector3(w * 0.5, 2.9, 0.35), 0.0, 0.8, false, false)
 		llight(Vector3(w * 0.5, 2.7, 0.8), Color(1, 0.72, 0.4), 0.7, 5.5, false)
+
+## tiếng sóng vỗ kè (âm thanh 3D dọc bến) + mòng biển thỉnh thoảng kêu
+func _sea_sound(gulls: Node3D) -> void:
+	GameState._ensure_buses()
+	var st := load("res://assets/audio/sea_waves.ogg") as AudioStreamOggVorbis
+	if st == null:
+		return
+	st.loop = true
+	for z: float in [-24.0, 0.0, 24.0]:
+		var p := AudioStreamPlayer3D.new()
+		p.stream = st
+		p.position = Vector3(SEA_X + 2.0, 0.5, z)
+		p.unit_size = 9.0
+		p.max_distance = 70.0
+		p.volume_db = -6.0
+		p.bus = "SFX"
+		p.autoplay = true
+		add_child(p)
+	var gp := AudioStreamPlayer3D.new()
+	gp.stream = load("res://assets/audio/gull.ogg")
+	gp.unit_size = 14.0
+	gp.max_distance = 90.0
+	gp.volume_db = -8.0
+	gp.bus = "SFX"
+	add_child(gp)
+	var tm := Timer.new()
+	tm.wait_time = 7.0
+	tm.autostart = true
+	add_child(tm)
+	tm.timeout.connect(func():
+		tm.wait_time = randf_range(5.0, 14.0)
+		var birds := gulls.get_children()
+		if birds.size() > 0 and not GameState.muted:
+			gp.global_position = (birds[randi() % birds.size()] as Node3D).global_position
+			gp.pitch_scale = randf_range(0.9, 1.12)
+			gp.play())
+
+# ============================ dấu thời gian trên tường ============================
+var _houses: Array = []
+
+## gạch góc, ống máng, vết ố dưới phào và vệt ẩm chân tường cho mặt tiền
+func _weather(w: float, top: float, floors: int, fh: float, style: String, shop: bool) -> void:
+	if style != "timber_frame" and _rng.randf() < 0.55:
+		var qm := "stone_warm" if mediterranean else "stone"
+		for side in [0, 1]:
+			var y := 0.5
+			var k := 0
+			while y < top - 0.45:
+				var bw := 0.55 if k % 2 == 0 else 0.34
+				var h := 0.3
+				if side == 0:
+					lb(Vector3(-0.04, y, -bw), Vector3(0.0, y + h - 0.03, 0.0), qm)
+					lb(Vector3(-0.04, y, -0.0), Vector3(bw, y + h - 0.03, 0.035), qm)
+				else:
+					lb(Vector3(w, y, -bw), Vector3(w + 0.04, y + h - 0.03, 0.0), qm)
+					lb(Vector3(w - bw, y, 0.0), Vector3(w + 0.04, y + h - 0.03, 0.035), qm)
+				y += h
+				k += 1
+	if _rng.randf() < 0.6:
+		var xp := 0.14 if _rng.randf() < 0.5 else w - 0.14
+		cy(T * Vector3(xp, 0.0, 0.14), 0.045, top - 0.25, "paint_black", 0, 8)
+		lb(Vector3(xp - 0.12, top - 0.35, 0.05), Vector3(xp + 0.12, top - 0.2, 0.3), "paint_black")
+		for f in range(1, floors):
+			lb(Vector3(xp - 0.06, fh * f - 0.4, 0.03), Vector3(xp + 0.06, fh * f - 0.35, 0.16), "paint_black")
+	var q := QuadMesh.new()
+	q.size = Vector2(w, 1.7)
+	add(q, Transform3D(T.basis, T * Vector3(w * 0.5, top - 0.3 - 0.85, 0.013)), "grime_top")
+	if not shop:
+		var qb := QuadMesh.new()
+		qb.size = Vector2(w, 1.1)
+		add(qb, Transform3D(T.basis, T * Vector3(w * 0.5, 0.5 + 0.55, 0.013)), "grime_base")
+
+## chiều cao mái nhà h tại điểm cục bộ q (để biết bức tường hông có bị nhà bên che không)
+func _covered(pw: Vector3, skip: int) -> bool:
+	for i in _houses.size():
+		if i == skip:
+			continue
+		var h: Dictionary = _houses[i]
+		var q: Vector3 = (h["T"] as Transform3D).affine_inverse() * pw
+		var w: float = h["w"]
+		var d: float = h["depth"]
+		if q.x < -0.25 or q.x > w + 0.25 or q.z > 0.6 or q.z < -d - 0.6:
+			continue
+		var half := d * 0.5 + 0.45
+		var roof_y: float = h["top"] + h["rh"] * clampf(1.0 - absf(q.z + d * 0.5) / half, 0.0, 1.0)
+		if q.y < roof_y + 0.3:
+			return true
+	return false
+
+## tường hông lộ ra (nhà cuối dãy, nhà cao hơn nhà bên): thêm cửa sổ, vết ố
+func _side_dressing() -> void:
+	var T0 := T
+	for i in _houses.size():
+		var h: Dictionary = _houses[i]
+		var Th: Transform3D = h["T"]
+		var w: float = h["w"]
+		var d: float = h["depth"]
+		var fh: float = h["fh"]
+		var top: float = h["top"]
+		for side in [-1, 1]:
+			var xs := 0.0 if side < 0 else w
+			var frame := Th * (Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(0, 0, -d)) if side < 0 else Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(w, 0, 0)))
+			var any := false
+			for f in range(1, h["floors"]):
+				for zf: float in [0.3, 0.7]:
+					var lz := -d * zf
+					var probe := Th * Vector3(xs + side * 0.45, fh * f + 1.0, lz)
+					if _covered(probe, i):
+						continue
+					any = true
+					T = frame
+					var ax := d * (1.0 - zf) if side < 0 else d * zf
+					_window(Vector3(ax, fh * f + 0.75, 0.0), 0.85, 1.35, h["shutter"], h["trim"], h["lit"], false)
+			if _covered(Th * Vector3(xs + side * 0.45, top - 0.8, -d * 0.5), i):
+				continue
+			T = frame
+			var q := QuadMesh.new()
+			q.size = Vector2(d, 1.7)
+			add(q, Transform3D(T.basis, T * Vector3(d * 0.5, top - 0.3 - 0.85, 0.013)), "grime_top")
+			if not any and not _covered(Th * Vector3(xs + side * 0.45, 1.2, -d * 0.5), i):
+				var qb := QuadMesh.new()
+				qb.size = Vector2(d, 1.1)
+				add(qb, Transform3D(T.basis, T * Vector3(d * 0.5, 1.05, 0.013)), "grime_base")
+	T = T0
 
 func _window(c: Vector3, ww: float, wh: float, shutter: String, trim: String, lit_col: Color, balcony: bool) -> void:
 	var x0 := c.x - ww * 0.5
@@ -1095,6 +1244,11 @@ func _climbers() -> void:
 		prop("shrub_02" if k % 3 else "potted_plant_04", Vector3(px, 0.3, pz), r.randf() * 360.0, 0.35, false)
 
 func _harbor() -> void:
+	var gulls := preload("res://scripts/world/town/gulls.gd").new()
+	gulls.name = "Gulls"
+	gulls.area_center = Vector3(SEA_X + 8.0, 0, 2.0)
+	add_child(gulls)
+	_sea_sound(gulls)
 	var r := RandomNumberGenerator.new()
 	r.seed = 99
 	var qx := SEA_X
