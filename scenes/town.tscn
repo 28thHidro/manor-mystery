@@ -119,6 +119,7 @@ offset_top = 20.0
 offset_right = 60.0
 offset_bottom = 43.0
 theme_override_font_sizes/font_size = 24
+visible = false
 text = "FPS: 0"
 script = ExtResource("5_fps")
 

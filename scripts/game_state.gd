@@ -88,6 +88,33 @@ func show_message(title: String, text: String) -> void:
 	message_requested.emit(title, text)
 
 ## Người dẫn chuyện / nhân vật tự nói. Mỗi dòng dạng "Người nói|Câu nói" hoặc chỉ "Câu nói".
+## Lồng tiếng: mỗi câu thoại tự tìm file res://assets/voice/<md5 của câu>.ogg|.mp3|.wav
+## (thêm file là có tiếng, không phải sửa kịch bản). Trả về "" nếu chưa có.
+func voice_for(text: String) -> String:
+	var id := text.strip_edges().md5_text()
+	for ext in ["ogg", "mp3", "wav"]:
+		var p := "res://assets/voice/%s.%s" % [id, ext]
+		if ResourceLoader.exists(p):
+			return p
+	return ""
+
+var _voice_player: AudioStreamPlayer
+
+func play_voice(text: String) -> float:
+	var p := voice_for(text)
+	if p == "":
+		return 0.0
+	if _voice_player == null:
+		_voice_player = AudioStreamPlayer.new()
+		add_child(_voice_player)
+	_voice_player.stream = load(p)
+	_voice_player.play()
+	return _voice_player.stream.get_length()
+
+func stop_voice() -> void:
+	if _voice_player:
+		_voice_player.stop()
+
 func narrate(lines: Array) -> void:
 	var parsed := []
 	for l in lines:

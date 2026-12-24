@@ -33,6 +33,47 @@ func _start() -> void:
 	if not play_intro:
 		_after_card()
 		return
+	_main_menu()
+
+# ================= Menu chính trên nền thị trấn đang chạy =================
+var _menu_cam: Camera3D
+var _menu_t := 0.0
+
+func _main_menu() -> void:
+	var hud := get_parent().get_node_or_null("HUD")
+	_menu_cam = Camera3D.new()
+	_menu_cam.fov = 48
+	get_parent().add_child(_menu_cam)
+	_menu_cam.make_current()
+	_place_menu_cam()
+	if hud:
+		var j := hud.get_node_or_null("Joystick")
+		if j:
+			j.visible = false
+		hud.menus.open_main(_begin_story)
+		hud._update_buttons()
+
+func _place_menu_cam() -> void:
+	# máy quay lướt chậm dọc bến cảng nhìn về quảng trường và tháp chuông
+	var t := _menu_t
+	_menu_cam.global_position = Vector3(70.0 + 3.0 * sin(t * 0.05), 12.0 + 0.8 * sin(t * 0.07), -10.0 + 6.0 * sin(t * 0.03))
+	_menu_cam.look_at(Vector3(25.0, 3.0, 20.0), Vector3.UP)
+
+func _process(delta: float) -> void:
+	if _menu_cam and _menu_cam.current:
+		_menu_t += delta
+		_place_menu_cam()
+
+func _begin_story() -> void:
+	var hud := get_parent().get_node_or_null("HUD")
+	if hud:
+		var j := hud.get_node_or_null("Joystick")
+		if j:
+			j.visible = true
+	if _menu_cam:
+		_menu_cam.queue_free()
+		_menu_cam = null
+	(camera_rig.get_node("SpringArm3D/Camera3D") as Camera3D).make_current()
 	GameState.show_story_pages([
 		{"title": "London, 20 tháng 11 năm 1953",
 			"text": "Ba tuần sau khi Lena ngừng viết thư, một bưu kiện mỏng được nhét qua khe cửa căn hộ của Leon.\n\nBên trong là cuốn sổ ký hoạ của em gái anh: chín gương mặt lạ, vẽ bằng bút chì, ký tên \"Valmont\"."},
@@ -42,7 +83,75 @@ func _start() -> void:
 			"text": "Leon đánh điện cho đồn cảnh sát Valmont. Câu trả lời đến sau một ngày:\n\nKHÔNG CÓ AI TÊN LENA MORROW TỪNG ĐĂNG KÝ Ở ĐÂY. DUVAL.\n\nNhưng suốt hai tháng qua, mọi lá thư của Lena đều đóng dấu bưu điện Valmont."},
 		{"title": "Bờ biển miền Nam nước Pháp, ba ngày sau",
 			"text": "Chuyến xe buýt cuối ngày chở Leon qua những rặng ô liu và đồi bách. Càng gần biển, hành khách càng xuống hết.\n\nKhi xe dừng lại, chỉ còn mình anh."},
-	], _intro_bus)
+	], _flashback)
+
+# ================= Hồi ức: lá thư cuối của Lena =================
+const GHOST_SHADER := preload("res://scripts/fx/ghost.gdshader")
+const MEMORY_SHADER := preload("res://scripts/fx/memory.gdshader")
+
+func _ghost(pos: Vector3, yaw: float) -> Node3D:
+	var g: Node3D = (load("res://assets/models/characters/lam/lam_model.scn") as PackedScene).instantiate()
+	get_parent().add_child(g)
+	g.global_position = pos
+	g.rotation.y = yaw
+	g.scale = Vector3.ONE * 172.8 * 0.94
+	var mat := ShaderMaterial.new()
+	mat.shader = GHOST_SHADER
+	for m in g.find_children("*", "MeshInstance3D", true, false):
+		(m as MeshInstance3D).material_override = mat
+		(m as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var ap: AnimationPlayer = g.find_child("AnimationPlayer", true, false)
+	if ap:
+		if not ap.has_animation_library("lam"):
+			ap.add_animation_library("lam", load("res://assets/models/characters/lam/lam_anims.res"))
+		if ap.has_animation("lam/walk"):
+			ap.play("lam/walk")
+	g.set_meta("mat", mat)
+	return g
+
+func _flashback() -> void:
+	GameState.set_cinematic(true)
+	var layer := CanvasLayer.new()
+	layer.layer = 0
+	get_parent().add_child(layer)
+	var rect := ColorRect.new()
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sm := ShaderMaterial.new()
+	sm.shader = MEMORY_SHADER
+	rect.material = sm
+	layer.add_child(rect)
+	# máy quay đứng ở quảng trường, nhìn về tháp chuông
+	var cam := Camera3D.new()
+	cam.fov = 50
+	get_parent().add_child(cam)
+	cam.global_position = Vector3(3.0, 1.7, 14.0)
+	cam.look_at(Vector3(0.0, 2.6, -6.0), Vector3.UP)
+	cam.make_current()
+	var lena := _ghost(Vector3(1.6, 0.05, 9.5), 0.0)
+	var mat: ShaderMaterial = lena.get_meta("mat")
+	mat.set_shader_parameter("strength", 0.0)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_method(func(v: float): sm.set_shader_parameter("amount", v), 0.0, 1.0, 1.2)
+	tw.tween_method(func(v: float): mat.set_shader_parameter("strength", v), 0.0, 1.0, 2.0)
+	tw.tween_property(lena, "global_position", Vector3(0.4, 0.05, -3.0), 22.0)
+	tw.tween_property(cam, "global_position", Vector3(2.2, 1.8, 8.0), 22.0).set_trans(Tween.TRANS_SINE)
+	GameState.narrate([
+		"Lena|Anh Leon, ở đây đẹp lắm. Nắng chiều nhuộm vàng cả bến cảng.",
+		"Lena|Ông thị trưởng thuê em vẽ chân dung người trong thị trấn. Chín người, chín gương mặt.",
+		"Lena|Chỉ có một điều lạ: đồng hồ nhà thờ chưa bao giờ chạy. Em hỏi ai, họ cũng lảng sang chuyện khác.",
+		"Lena|Nếu anh không nhận được thư của em nữa... đừng tin chiếc đồng hồ.",
+	])
+	await get_tree().create_timer(22.5).timeout
+	var out := create_tween().set_parallel(true)
+	out.tween_method(func(v: float): mat.set_shader_parameter("strength", v), 1.0, 0.0, 1.2)
+	out.tween_method(func(v: float): sm.set_shader_parameter("amount", v), 1.0, 0.0, 1.4)
+	await out.finished
+	lena.queue_free()
+	layer.queue_free()
+	cam.queue_free()
+	(camera_rig.get_node("SpringArm3D/Camera3D") as Camera3D).make_current()
+	_intro_bus()
 
 func _intro_bus() -> void:
 	GameState.set_cinematic(true)

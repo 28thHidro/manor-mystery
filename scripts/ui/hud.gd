@@ -10,6 +10,7 @@ const CharacterCard := preload("res://scripts/ui/character_card.gd")
 const Dialogue := preload("res://scripts/ui/dialogue.gd")
 const StoryPages := preload("res://scripts/ui/story_pages.gd")
 const MapView := preload("res://scripts/ui/map_view.gd")
+const Menus := preload("res://scripts/ui/menus.gd")
 
 const ACCENT := Color(1.0, 0.82, 0.55)
 const TEXT := Color(0.94, 0.9, 0.84)
@@ -60,6 +61,8 @@ var map_view: Control
 var map_btn: Control
 var map_enabled := true
 var sound_btn: Control
+var pause_btn: Control
+var menus: Control
 var room_label: Label
 
 func _ready() -> void:
@@ -83,6 +86,9 @@ func _ready() -> void:
 	map_view.closed.connect(_update_buttons)
 	pages = StoryPages.new()
 	add_child(pages)
+	menus = Menus.new()
+	add_child(menus)
+	menus.closed.connect(_update_buttons)
 	GameState.focus_changed.connect(func(_t): _update_buttons())
 	GameState.message_requested.connect(_on_message)
 	GameState.item_added.connect(_on_item_added)
@@ -198,6 +204,13 @@ func _build_map_button() -> void:
 	sound_btn.icon = preload("res://assets/icons/ui/sound_on.png")
 	add_child(sound_btn)
 	_place(sound_btn, Vector2(1, 0), Vector2(-32 * 7 - 56, 30))
+	pause_btn = TouchButton.new()
+	pause_btn.radius = 24.0
+	pause_btn.text = ""
+	pause_btn.icon = preload("res://assets/icons/ui/pause.png")
+	add_child(pause_btn)
+	_place(pause_btn, Vector2(1, 0), Vector2(-32 * 7 - 56 - 60, 30))
+	pause_btn.pressed.connect(open_pause)
 	sound_btn.pressed.connect(func():
 		GameState.set_muted(not GameState.muted)
 		sound_btn.icon = preload("res://assets/icons/ui/sound_off.png") if GameState.muted else preload("res://assets/icons/ui/sound_on.png"))
@@ -229,7 +242,7 @@ func _set_bars(k: float) -> void:
 func _on_cinematic(on: bool) -> void:
 	# khung phim đen trượt vào/ra, ẩn nút bấm + cần điều khiển trong lúc chiếu
 	create_tween().tween_method(_set_bars, 0.0 if on else 1.0, 1.0 if on else 0.0, 0.45).set_trans(Tween.TRANS_SINE)
-	for n in ["Joystick", "FPS"]:
+	for n in ["Joystick"]:
 		var c := get_node_or_null(n)
 		if c:
 			c.visible = not on
@@ -294,7 +307,10 @@ func _build_narration() -> void:
 	narr_label.bbcode_enabled = true
 	narr_label.fit_content = true
 	narr_label.scroll_active = false
-	narr_label.add_theme_font_size_override("normal_font_size", 19)
+	narr_label.add_theme_font_size_override("normal_font_size", 22)
+	narr_label.add_theme_font_override("normal_font", preload("res://assets/fonts/CrimsonPro.ttf"))
+	narr_label.add_theme_font_override("bold_font", preload("res://assets/fonts/CrimsonPro.ttf"))
+	narr_label.add_theme_font_override("italics_font", preload("res://assets/fonts/CrimsonPro.ttf"))
 	narr_label.add_theme_color_override("default_color", TEXT)
 	narr_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	narr_label.add_theme_constant_override("shadow_offset_x", 1)
@@ -414,7 +430,7 @@ func _make_slot(it: Dictionary) -> Control:
 
 # ================= Cập nhật trạng thái =================
 func _update_buttons() -> void:
-	var blocking := msg_panel.visible or inv_panel.visible or lockpick.visible or card.visible or dialogue.visible or pages.visible or map_view.visible or GameState.cinematic
+	var blocking := (menus != null and menus.visible) or msg_panel.visible or inv_panel.visible or lockpick.visible or card.visible or dialogue.visible or pages.visible or map_view.visible or GameState.cinematic
 	GameState.ui_blocking = blocking
 	var focus_ok := false
 	var p := get_tree().get_first_node_in_group("player")
@@ -427,6 +443,8 @@ func _update_buttons() -> void:
 	bag_btn.visible = not blocking
 	map_btn.visible = map_enabled and not blocking
 	sound_btn.visible = not blocking
+	if pause_btn:
+		pause_btn.visible = not blocking and not menus.visible
 	obj_box.visible = GameState.objective_text != "" and not blocking
 
 func _process(delta: float) -> void:
@@ -480,7 +498,7 @@ func _next_narration() -> void:
 	narr_label.modulate.a = 0.0
 	var tw := create_tween()
 	tw.tween_property(narr_label, "modulate:a", 1.0, 0.3)
-	_narr_time = 1.6 + text.length() / 16.0
+	_narr_time = maxf(1.6 + text.length() / 16.0, GameState.play_voice(text) + 0.4)
 
 # ---------- Nhiệm vụ ----------
 func _on_objective(text: String, target: Node3D) -> void:
@@ -587,7 +605,15 @@ func _on_dialogue(tree: Dictionary, on_done: Callable, on_line: Callable) -> voi
 		on_done.call()
 
 # ================= Chạm / phím =================
+func open_pause() -> void:
+	if menus.visible:
+		return
+	menus.open_pause(GameState.objective_text if GameState.objective_text != "" else "Đi dạo quanh thị trấn.")
+	_update_buttons()
+
 func _input(event: InputEvent) -> void:
+	if menus.visible:
+		return
 	if lockpick.visible or card.visible or dialogue.visible or pages.visible or map_view.visible:
 		return     # hai lớp phủ này tự xử lý chạm
 	var tap: bool = event is InputEventScreenTouch and event.pressed
@@ -613,6 +639,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event is InputEventScreenTouch or event is InputEventScreenDrag:
 			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel") and not GameState.cinematic:
+		open_pause()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("inventory"):
 		_open_inventory()
 		get_viewport().set_input_as_handled()

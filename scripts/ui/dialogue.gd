@@ -34,43 +34,53 @@ var text_lbl: Label
 var hint_lbl: Label
 var choice_box: VBoxContainer
 
+const SERIF := preload("res://assets/fonts/CrimsonPro.ttf")
+var _voice: AudioStreamPlayer
+var _letterbox: Array = []
+var _sel := 0
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	visible = false
-	# khung thoại
+	# phụ đề giữa dưới màn hình, không khung
 	panel = PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _style(0.9))
+	var clear := StyleBoxEmpty.new()
+	panel.add_theme_stylebox_override("panel", clear)
 	add_child(panel)
-	panel.anchor_left = 0.08
-	panel.anchor_right = 0.62
+	panel.anchor_left = 0.14
+	panel.anchor_right = 0.86
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
-	panel.offset_top = -160
-	panel.offset_bottom = -26
+	panel.offset_bottom = -58
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 4)
 	panel.add_child(v)
-	speaker_lbl = _label(21, ACCENT)
+	speaker_lbl = _label(17, Color(1.0, 0.68, 0.45))
+	speaker_lbl.add_theme_font_override("font", SERIF)
+	speaker_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	speaker_lbl.uppercase = true
 	v.add_child(speaker_lbl)
-	text_lbl = _label(19, TEXT)
+	text_lbl = _label(24, TEXT)
+	text_lbl.add_theme_font_override("font", SERIF)
+	text_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text_lbl.add_theme_constant_override("shadow_outline_size", 6)
+	text_lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	v.add_child(text_lbl)
-	hint_lbl = _label(14, Color(TEXT, 0.5))
-	hint_lbl.text = "Chạm để tiếp tục"
-	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	v.add_child(hint_lbl)
-	# cột lựa chọn bên phải
+	# lựa chọn: ngay dưới phụ đề, ở giữa, có ô số
 	choice_box = VBoxContainer.new()
-	choice_box.add_theme_constant_override("separation", 10)
-	choice_box.alignment = BoxContainer.ALIGNMENT_END
-	add_child(choice_box)
-	choice_box.anchor_left = 0.64
-	choice_box.anchor_right = 0.97
-	choice_box.anchor_top = 0.2
-	choice_box.anchor_bottom = 1.0
-	choice_box.offset_bottom = -26
+	choice_box.add_theme_constant_override("separation", 6)
+	v.add_child(choice_box)
+	choice_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	hint_lbl = _label(13, Color(TEXT, 0.45))
+	hint_lbl.text = "Chạm để tiếp tục"
+	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hint_lbl)
+	_voice = AudioStreamPlayer.new()
+	_voice.bus = "SFX"
+	add_child(_voice)
 	_ignore(self)
 
 func _style(alpha: float) -> StyleBoxFlat:
@@ -133,6 +143,11 @@ func _go(id: String) -> void:
 	hint_lbl.modulate.a = 0.0
 	_clear_choices()
 	line_shown.emit(_node)
+	_voice.stop()
+	var vp: String = _node.get("voice", GameState.voice_for(txt))
+	if vp != "" and ResourceLoader.exists(vp):
+		_voice.stream = load(vp)
+		_voice.play()
 	if _typing:
 		_typing.kill()
 	_typing = create_tween()
@@ -152,24 +167,57 @@ func _after_typed() -> void:
 	else:
 		hint_lbl.modulate.a = 1.0
 
+func _choice_style(on: bool) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.55, 0.3, 0.2, 0.85) if on else Color(0.06, 0.04, 0.04, 0.78)
+	sb.border_color = Color(0.92, 0.55, 0.36, 0.9 if on else 0.35)
+	sb.border_width_bottom = 1
+	sb.content_margin_left = 14
+	sb.content_margin_right = 22
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	return sb
+
 func _show_choices() -> void:
 	_clear_choices()
+	_sel = 0
 	var i := 0
 	for ch in _node["choices"]:
 		if ch.has("requires") and not GameState.get_flag(ch["requires"]):
 			continue     # lựa chọn chỉ hiện khi đã biết điều gì đó
 		var b := PanelContainer.new()
-		b.add_theme_stylebox_override("panel", _style(0.82))
-		var l := _label(18, TEXT)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.text = "%d.  %s" % [i + 1, ch["text"]]
-		b.add_child(l)
+		b.add_theme_stylebox_override("panel", _choice_style(i == 0))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		b.add_child(h)
+		var num := _label(14, TEXT)
+		num.text = str(i + 1)
+		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		num.custom_minimum_size = Vector2(22, 22)
+		var nb := PanelContainer.new()
+		var ns := StyleBoxFlat.new()
+		ns.bg_color = Color(0, 0, 0, 0)
+		ns.border_color = Color(TEXT, 0.7)
+		ns.set_border_width_all(1)
+		nb.add_theme_stylebox_override("panel", ns)
+		nb.add_child(num)
+		h.add_child(nb)
+		var l := _label(19, TEXT)
+		l.add_theme_font_override("font", SERIF)
+		l.text = ch["text"]
+		h.add_child(l)
 		choice_box.add_child(b)
 		_ignore(b)
 		b.modulate.a = 0.0
 		create_tween().tween_property(b, "modulate:a", 1.0, 0.25).set_delay(0.08 * i)
 		_choice_btns.append([b, ch])
 		i += 1
+	hint_lbl.modulate.a = 0.0
+
+func _highlight(k: int) -> void:
+	_sel = clampi(k, 0, _choice_btns.size() - 1)
+	for i in _choice_btns.size():
+		(_choice_btns[i][0] as PanelContainer).add_theme_stylebox_override("panel", _choice_style(i == _sel))
 
 func _clear_choices() -> void:
 	for c in _choice_btns:
@@ -199,6 +247,7 @@ func advance() -> void:
 
 func _close() -> void:
 	_clear_choices()
+	_voice.stop()
 	visible = false
 	finished.emit()
 
@@ -220,5 +269,11 @@ func _input(event: InputEvent) -> void:
 		var k: int = event.keycode
 		if k >= KEY_1 and k <= KEY_9:
 			choose(k - KEY_1)
+		elif _choice_btns.size() > 0 and (k == KEY_UP or k == KEY_W):
+			_highlight(_sel - 1)
+		elif _choice_btns.size() > 0 and (k == KEY_DOWN or k == KEY_S):
+			_highlight(_sel + 1)
+		elif _choice_btns.size() > 0 and (k == KEY_ENTER or k == KEY_SPACE or k == KEY_E):
+			choose(_sel)
 		elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
 			advance()

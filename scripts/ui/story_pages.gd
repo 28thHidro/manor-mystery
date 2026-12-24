@@ -6,7 +6,11 @@ extends Control
 signal finished
 
 const ACCENT := Color(1.0, 0.86, 0.62)
-const HAND := preload("res://assets/fonts/DancingScript.ttf")
+const HAND := preload("res://assets/fonts/CrimsonPro.ttf")
+const SERIF := preload("res://assets/fonts/CrimsonPro.ttf")
+const TITLE_COL := Color(0.93, 0.6, 0.38)
+var _hold := 0.0
+var _holding := false
 
 var _pages: Array = []
 var _i := 0
@@ -34,6 +38,16 @@ func _show() -> void:
 func _process(delta: float) -> void:
 	if visible:
 		_t += delta
+		if _holding:
+			_hold += delta
+			if _hold >= 1.2:
+				_holding = false
+				_hold = 0.0
+				visible = false
+				finished.emit()
+				return
+		else:
+			_hold = maxf(0.0, _hold - delta * 2.0)
 		queue_redraw()
 
 func _chars() -> int:
@@ -59,47 +73,53 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		get_viewport().set_input_as_handled()
 	var tap: bool = event is InputEventScreenTouch and event.pressed
-	if tap and _skip_rect.has_point(event.position):
-		visible = false
-		finished.emit()
+	# giữ ngón tay / phím 1,2 giây để bỏ qua cả đoạn
+	if event is InputEventScreenTouch:
+		_holding = event.pressed
+		if not event.pressed and _hold > 0.25:
+			return
+	if event is InputEventKey and not event.echo:
+		_holding = event.pressed
+	if tap:
 		return
-	if tap or event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+	var released_tap: bool = event is InputEventScreenTouch and not event.pressed
+	if released_tap or event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
 		_next()
 
 func _draw() -> void:
 	var vp := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, vp), Color(0.02, 0.018, 0.016))
+	draw_rect(Rect2(Vector2.ZERO, vp), Color(0.07, 0.05, 0.05))
+	# vầng sáng mờ ở giữa cho đỡ phẳng
+	for k in 6:
+		draw_circle(vp * Vector2(0.5, 0.45), vp.y * (0.9 - k * 0.12), Color(0.16, 0.1, 0.08, 0.06))
 	var p: Dictionary = _pages[_i]
 	var a := clampf(_t / 0.8, 0.0, 1.0)
-	var font := get_theme_default_font()
-	var text_top := vp.y * 0.5
+	var left := vp.x * 0.24
+	var width := vp.x * 0.52
+	var y := vp.y * 0.36
 	if _tex:
-		var ih := vp.y * 0.56
+		var ih := vp.y * 0.34
 		var iw := ih * float(_tex.get_width()) / _tex.get_height()
-		var r := Rect2(Vector2((vp.x - iw) * 0.5, vp.y * 0.07), Vector2(iw, ih))
-		# ảnh trôi nhẹ như máy quay lướt qua
-		r.position.x += sin(_t * 0.25) * 6.0
-		draw_rect(r.grow(8), Color(0.85, 0.8, 0.7, a * 0.9))
-		draw_texture_rect(_tex, r, false, Color(1, 1, 1, a))
-		text_top = r.end.y + 46
+		var r := Rect2(Vector2(left, vp.y * 0.08), Vector2(iw, ih))
+		draw_texture_rect(_tex, r, false, Color(1, 1, 1, a * 0.9))
+		y = r.end.y + 50
 	if p.has("title"):
-		draw_string(HAND, Vector2(0, text_top - (0 if _tex else 40)), p["title"], HORIZONTAL_ALIGNMENT_CENTER, vp.x, 56, Color(ACCENT, a))
-		text_top += 40
+		draw_string(SERIF, Vector2(left, y), str(p["title"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, width, 22, Color(TITLE_COL, a))
+		y += 40
 	var txt: String = p.get("text", "")
 	var shown := txt.substr(0, clampi(_chars(), 0, txt.length()))
-	var y := text_top
-	for line in _wrap(shown, font, 20, vp.x * 0.72):
-		draw_string(font, Vector2(vp.x * 0.14, y), line, HORIZONTAL_ALIGNMENT_CENTER, vp.x * 0.72, 20, Color(0.92, 0.88, 0.8))
-		y += 30
+	for line in _wrap(shown, SERIF, 21, width):
+		draw_string(SERIF, Vector2(left, y), line, HORIZONTAL_ALIGNMENT_LEFT, width, 21, Color(0.94, 0.9, 0.82))
+		y += 31
 	if _text_done():
 		var blink := 0.5 + 0.5 * sin(_t * 4.0)
-		draw_string(font, Vector2(0, vp.y - 26), "Chạm để tiếp tục", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 14, Color(1, 1, 1, 0.35 + 0.3 * blink))
-	_skip_rect = Rect2(vp.x - 130, 18, 110, 40)
-	draw_string(font, Vector2(vp.x - 120, 44), "Bỏ qua ›", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1, 0.55))
-	# chấm trang
-	for k in _pages.size():
-		draw_circle(Vector2(vp.x * 0.5 + (k - (_pages.size() - 1) * 0.5) * 16, vp.y - 52), 3.5, Color(ACCENT, 0.9 if k == _i else 0.25))
+		draw_string(SERIF, Vector2(left, y + 18), "›", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(TITLE_COL, 0.4 + 0.5 * blink))
+	# "Giữ để bỏ qua" + vạch tiến độ khi đang giữ
+	var hint := "Giữ để bỏ qua"
+	draw_string(SERIF, Vector2(vp.x - 190, vp.y - 30), hint, HORIZONTAL_ALIGNMENT_RIGHT, 160, 15, Color(1, 1, 1, 0.45))
+	if _hold > 0.0:
+		draw_rect(Rect2(vp.x - 190, vp.y - 22, 160.0 * clampf(_hold / 1.2, 0, 1), 2), Color(TITLE_COL, 0.9))
 
 func _wrap(s: String, font: Font, size: int, width: float) -> PackedStringArray:
 	var out := PackedStringArray()
