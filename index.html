@@ -10,16 +10,23 @@ html, body, #canvas { margin: 0; padding: 0; border: 0; }
 body { color: #f0e4cc; background: #120c0a; overflow: hidden; touch-action: none; font-family: "Crimson", Georgia, serif; }
 #canvas { display: block; }
 #canvas:focus { outline: none; }
-#status { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: radial-gradient(ellipse at 50% 40%, #2a1a14 0%, #120c0a 70%); visibility: hidden; }
-#vt-title { font-size: clamp(42px, 9vw, 110px); letter-spacing: 0.18em; color: #f3e6c8; text-shadow: 0 0 24px rgba(255,170,90,0.25); margin: 0; }
-#vt-sub { font-size: clamp(14px, 2.2vw, 24px); letter-spacing: 0.32em; color: #e9a46a; text-transform: uppercase; margin: 6px 0 38px; }
-#vt-bar { width: min(62vw, 720px); height: 16px; border: 1px solid #8a6a4c; padding: 2px; }
-#vt-fill { height: 100%; width: 2%; transition: width .3s;
-  background: repeating-linear-gradient(90deg, #b8412a 0 10px, #e9a46a 10px 13px, #2a1a14 13px 16px, #e9a46a 16px 19px); }
-#vt-step { margin-top: 12px; font-size: 16px; letter-spacing: .06em; color: #b9a585; min-height: 24px; }
-#vt-tip { position: static; margin-top: 34px; width: 80vw; text-align: center; font-style: italic; font-size: clamp(15px, 2vw, 22px); color: #e7c48e; }
-#vt-warn { position: absolute; bottom: 4vh; width: 86vw; text-align: center; font-size: 13px; color: #a89474; line-height: 1.5; }
+#status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(170deg, #263843 0%, #4a3a35 55%, #8a5a3c 100%); visibility: hidden; }
+#vt-card { position: relative; display: flex; gap: 4vw; align-items: center; padding: 4vh 4vw; width: min(86vw, 980px);
+  background: #efe3c8; color: #3b2a1e; transform: rotate(-1.2deg); box-shadow: 0 18px 50px rgba(0,0,0,.45);
+  background-image: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.35), transparent 60%), radial-gradient(ellipse at 80% 90%, rgba(120,80,40,.18), transparent 55%); }
+#vt-card:after { content: ""; position: absolute; inset: 10px; border: 1px solid rgba(90,60,40,.35); pointer-events: none; }
+#vt-clock { width: min(30vw, 260px); flex: none; }
+#vt-right { flex: 1; min-width: 0; }
+#vt-kicker { font-size: 13px; letter-spacing: .3em; text-transform: uppercase; color: #8a5a3c; }
+#vt-title { font-size: clamp(34px, 6vw, 72px); letter-spacing: .06em; margin: 4px 0 2px; color: #2c3e48; font-weight: 600; }
+#vt-sub { font-style: italic; font-size: clamp(15px, 2vw, 21px); color: #6b4a34; margin-bottom: 3vh; }
+#vt-tip { font-style: italic; font-size: clamp(15px, 1.9vw, 20px); color: #2c3e48; border-left: 2px solid #b8573a; padding-left: 12px; min-height: 2.6em; }
+#vt-step { margin-top: 2.4vh; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; color: #8a6a50; }
+#vt-stamp { position: absolute; right: 22px; top: 18px; width: 92px; height: 92px; border: 2px solid rgba(184,87,58,.55); border-radius: 50%;
+  color: rgba(184,87,58,.7); font-size: 10px; letter-spacing: .14em; display: flex; align-items: center; justify-content: center; text-align: center; transform: rotate(14deg); line-height: 1.4; }
+#vt-warn { position: absolute; bottom: 3.5vh; width: 86vw; text-align: center; font-size: 13px; color: rgba(240,228,204,.7); line-height: 1.5; }
+@media (max-aspect-ratio: 1/1) { #vt-card { flex-direction: column; text-align: center; } #vt-tip { border: 0; padding: 0; } }
 #status-progress { display: none !important; }
 #status-splash { display: none; }
 #status-notice { margin-top: 18px; color: #ffb08a; max-width: 80vw; text-align: center; }
@@ -39,11 +46,24 @@ body { color: #f0e4cc; background: #120c0a; overflow: hidden; touch-action: none
 
 		<div id="status">
 			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
-			<h1 id="vt-title">VALMONT</h1>
-			<div id="vt-sub">Đồng hồ dừng lúc 11:47</div>
-			<div id="vt-bar"><div id="vt-fill"></div></div>
-			<div id="vt-step">Đang mở đường vào thị trấn…</div>
-			<div id="vt-tip">Đồng hồ nhà thờ không nói dối. Người dân thì có.</div>
+			<div id="vt-card">
+				<svg id="vt-clock" viewBox="0 0 200 200">
+					<circle cx="100" cy="100" r="94" fill="#f7efdc" stroke="#3b2a1e" stroke-width="3"/>
+					<circle cx="100" cy="100" r="84" fill="none" stroke="#3b2a1e" stroke-width="1" opacity=".5"/>
+					<g id="vt-ticks"></g>
+					<line id="vt-hour" x1="100" y1="100" x2="100" y2="52" stroke="#2c3e48" stroke-width="6" stroke-linecap="round"/>
+					<line id="vt-min" x1="100" y1="108" x2="100" y2="26" stroke="#2c3e48" stroke-width="3.5" stroke-linecap="round"/>
+					<circle cx="100" cy="100" r="6" fill="#b8573a"/>
+				</svg>
+				<div id="vt-right">
+					<div id="vt-kicker">Bưu thiếp · Bờ biển miền Nam nước Pháp</div>
+					<h1 id="vt-title">Valmont-sur-Mer</h1>
+					<div id="vt-sub">Ở đây, đồng hồ dừng lúc 11 giờ 47.</div>
+					<div id="vt-tip">“Đồng hồ nhà thờ không nói dối. Người dân thì có.”</div>
+					<div id="vt-step">Đang mở đường vào thị trấn…</div>
+				</div>
+				<div id="vt-stamp">VALMONT<br>21 · XI<br>1953</div>
+			</div>
 			<div id="vt-warn">Game có cảnh rùng rợn và tiếng động bất ngờ. Nên đeo tai nghe.<br>Thị trấn, nhân vật và sự việc trong game đều là hư cấu.</div>
 			<progress id="status-progress"></progress>
 			<div id="status-notice"></div>
@@ -51,7 +71,7 @@ body { color: #f0e4cc; background: #120c0a; overflow: hidden; touch-action: none
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":76443544,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":76517008,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -157,16 +177,29 @@ const engine = new Engine(GODOT_CONFIG);
 		</script>
 	<script>
 (function(){
-  const steps=["Đang mở đường vào thị trấn…","Thắp đèn đường…","Lau bụi tháp chuông…","Dọn phòng số 3…","Gió ngoài cảng nổi lên…"];
-  const tips=["Đồng hồ nhà thờ không nói dối. Người dân thì có.","Ai từng được vẽ chân dung, sớm muộn cũng biến mất.","Đừng ra đường lúc gần nửa đêm.","Một lời nói dối luôn để lại dấu vết."];
-  let k=0;
+  const steps=["Đang mở đường vào thị trấn…","Thắp đèn đường…","Lên dây tháp chuông…","Dọn phòng số 3 ở quán trọ…","Gió ngoài cảng nổi lên…"];
+  const tips=["“Đồng hồ nhà thờ không nói dối. Người dân thì có.”","“Ai từng được vẽ chân dung, sớm muộn cũng biến mất.”","“Đừng ra đường khi kim phút gần chạm số chín.”","“Một lời nói dối luôn để lại dấu vết.”","“Thư của Lena luôn đóng dấu bưu điện Valmont.”"];
+  const ticks=document.getElementById('vt-ticks');
+  if(ticks){ let h=''; for(let i=0;i<60;i++){ const a=i*Math.PI/30, big=i%5==0, r1=big?72:78;
+    h+='<line x1="'+(100+Math.sin(a)*r1)+'" y1="'+(100-Math.cos(a)*r1)+'" x2="'+(100+Math.sin(a)*84)+'" y2="'+(100-Math.cos(a)*84)+'" stroke="#3b2a1e" stroke-width="'+(big?3:1)+'"/>'; }
+    ticks.innerHTML=h; }
+  let k=0, shown=0;
+  function hands(frac){
+    // từ 9:00 đến 11:47 theo tiến độ tải
+    const mins=9*60+frac*167, hr=(mins/60)%12, mn=mins%60;
+    const H=document.getElementById('vt-hour'), M=document.getElementById('vt-min');
+    if(H) H.setAttribute('transform','rotate('+(hr*30)+' 100 100)');
+    if(M) M.setAttribute('transform','rotate('+(mn*6)+' 100 100)');
+  }
+  hands(0);
   setInterval(function(){
-    const p=document.getElementById('status-progress'), f=document.getElementById('vt-fill');
-    if(!p||!f) return;
-    if(p.max>0 && p.value>0) f.style.width=Math.max(2,Math.min(100,100*p.value/p.max))+'%';
-    k++; if(k%6==0){ const st=document.getElementById('vt-step'); if(st) st.textContent=steps[(k/6)%steps.length|0]; }
-    if(k%14==0){ const t=document.getElementById('vt-tip'); if(t) t.textContent=tips[(k/14)%tips.length|0]; }
-  },300);
+    const p=document.getElementById('status-progress');
+    let frac=shown;
+    if(p && p.max>0 && p.value>0) frac=Math.min(1,p.value/p.max);
+    shown += (frac-shown)*0.25; hands(shown);
+    k++; if(k%20==0){ const st=document.getElementById('vt-step'); if(st) st.textContent=steps[(k/20)%steps.length|0]; }
+    if(k%46==0){ const t=document.getElementById('vt-tip'); if(t) t.textContent=tips[(k/46)%tips.length|0]; }
+  },100);
 })();
 </script>
 </body>
