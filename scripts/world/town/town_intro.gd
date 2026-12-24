@@ -40,8 +40,8 @@ func _start() -> void:
 			"text": "\"Nếu anh đọc được thư này, đừng tin chiếc đồng hồ.\nỞ đây ai cũng nói dối.\n— L.\""},
 		{"title": "Bức điện trả lời",
 			"text": "Leon đánh điện cho đồn cảnh sát Valmont. Câu trả lời đến sau một ngày:\n\nKHÔNG CÓ AI TÊN LENA MORROW TỪNG ĐĂNG KÝ Ở ĐÂY. DUVAL.\n\nNhưng suốt hai tháng qua, mọi lá thư của Lena đều đóng dấu bưu điện Valmont."},
-		{"title": "Normandy, ba ngày sau",
-			"text": "Chuyến xe buýt cuối ngày chở Leon qua những cánh đồng ướt sương. Càng gần biển, hành khách càng xuống hết.\n\nKhi xe dừng lại, chỉ còn mình anh."},
+		{"title": "Bờ biển miền Nam nước Pháp, ba ngày sau",
+			"text": "Chuyến xe buýt cuối ngày chở Leon qua những rặng ô liu và đồi bách. Càng gần biển, hành khách càng xuống hết.\n\nKhi xe dừng lại, chỉ còn mình anh."},
 	], _intro_bus)
 
 func _intro_bus() -> void:
@@ -85,7 +85,7 @@ func _after_card() -> void:
 	GameState.add_item("sketchbook")
 	GameState.add_item("telegram")
 	GameState.narrate([
-		"Người kể chuyện|Valmont-sur-Aure. Chạng vạng. Mưa phùn vừa tạnh.",
+		"Người kể chuyện|Valmont-sur-Mer. Hoàng hôn. Nắng cuối ngày nhuộm vàng những bức tường vữa.",
 		"Leon|Cửa sổ nào cũng sáng đèn... vậy mà phố không một bóng người.",
 	])
 	GameState.set_objective("Đi theo phố chính vào quảng trường", null)

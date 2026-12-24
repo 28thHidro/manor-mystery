@@ -7,6 +7,9 @@ const ACG := "res://assets/textures/acg/"
 const SQ := 14.0
 
 var _rng := RandomNumberGenerator.new()
+## true: thị trấn ven biển miền Nam nước Pháp lúc hoàng hôn (vữa vàng, ngói đỏ, biển, nắng chiều)
+@export var mediterranean := true
+const SEA_X := 50.0       # mép kè cảng; phía đông là biển
 
 func _ready() -> void:
 	_rng.seed = 1953
@@ -27,6 +30,10 @@ func _ready() -> void:
 	_decor()
 	_story_props()
 	_outskirts()
+	if mediterranean:
+		_harbor()
+		_climbers()
+		_golden_hour.call_deferred()
 	_commit_meshes()
 	if not OS.has_feature("web"):
 		_high_quality.call_deferred()
@@ -79,6 +86,12 @@ func m(name: String) -> Material:
 		"wood_floor": ["WoodFloor007", 0.5, Color(0.85, 0.75, 0.65)],
 		"siding": ["WoodSiding011", 0.5, Color(0.8, 0.8, 0.8)],
 		"grass": ["Grass004", 0.25, Color(0.55, 0.62, 0.5)],
+		"plaster_ochre": ["PaintedPlaster018", 0.35, Color(1.0, 0.92, 0.78)],
+		"plaster_peach": ["Plaster001", 0.4, Color(1.05, 0.82, 0.62)],
+		"plaster_rose": ["Plaster001", 0.4, Color(1.0, 0.76, 0.66)],
+		"plaster_sand": ["PaintedPlaster007", 0.3, Color(1.0, 0.95, 0.85)],
+		"terracotta": ["RoofingTiles014A", 0.9, Color(1.1, 0.86, 0.75)],
+		"stone_warm": ["Bricks066", 0.35, Color(0.95, 0.86, 0.72)],
 		"gravel": ["Gravel023", 0.4, Color(0.8, 0.8, 0.8)],
 	}
 	if acg.has(name):
@@ -93,16 +106,19 @@ func m(name: String) -> Material:
 		if ResourceLoader.exists(ACG + a[0] + "_rough.jpg"):
 			mt.roughness_texture = load(ACG + a[0] + "_rough.jpg")
 		mt.roughness = 1.0
-		mt.uv1_triplanar = true
-		mt.uv1_world_triplanar = true
-		mt.uv1_triplanar_sharpness = 8.0
-		mt.uv1_scale = Vector3.ONE * a[1]
+		if name in ["terracotta", "slate", "tile_roof"]:
+			mt.uv1_scale = Vector3(a[1], a[1], 1.0)
+		else:
+			mt.uv1_triplanar = true
+			mt.uv1_world_triplanar = true
+			mt.uv1_triplanar_sharpness = 8.0
+			mt.uv1_scale = Vector3.ONE * a[1]
 		mt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_mats[name] = mt
 		return mt
-	if name == "leafcard":
+	if name in ["leafcard", "bougainvillea", "olive", "cypress"]:
 		var lm := StandardMaterial3D.new()
-		lm.albedo_texture = load(VT % "leafcard")
+		lm.albedo_texture = load(VT % name)
 		lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		lm.alpha_scissor_threshold = 0.4
 		lm.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -113,7 +129,7 @@ func m(name: String) -> Material:
 		_mats[name] = lm
 		return lm
 	var cols := {"paint_white": Color(0.88, 0.87, 0.82), "paint_green": Color(0.16, 0.32, 0.24), "paint_blue": Color(0.2, 0.3, 0.45),
-		"paint_red": Color(0.48, 0.12, 0.1), "paint_black": Color(0.08, 0.08, 0.09), "paint_yellow": Color(0.7, 0.56, 0.2),
+		"paint_red": Color(0.48, 0.12, 0.1), "paint_black": Color(0.08, 0.08, 0.09), "paint_yellow": Color(0.7, 0.56, 0.2), "paint_teal": Color(0.18, 0.42, 0.42),
 		"glass_dark": Color(0.08, 0.1, 0.13), "awning_r": Color(0.55, 0.12, 0.12), "awning_g": Color(0.15, 0.35, 0.25),
 		"awning_b": Color(0.15, 0.22, 0.42), "flower_r": Color(0.8, 0.15, 0.18), "flower_y": Color(0.9, 0.75, 0.2),
 		"hill": Color(0.1, 0.13, 0.12), "glass_green": Color(0.12, 0.3, 0.16), "glass_brown": Color(0.3, 0.16, 0.06),
@@ -164,9 +180,11 @@ func lprism(pts: PackedVector2Array, x0: float, x1: float, mat_name: String) -> 
 		var e := b - a
 		var nn := T.basis * Vector3(0, -e.x, e.y).normalized()
 		var q := [verts.call(x0, a), verts.call(x1, a), verts.call(x1, b), verts.call(x0, b)]
+		var el := e.length()
+		var uvs := [Vector2(x0, 0.0), Vector2(x1, 0.0), Vector2(x1, el), Vector2(x0, el)]
 		for idx in [0, 2, 1, 0, 3, 2]:
 			tmp.set_normal(nn)
-			tmp.set_uv(Vector2(q[idx].x + q[idx].z, q[idx].y))
+			tmp.set_uv(uvs[idx])
 			tmp.add_vertex(q[idx])
 	tmp.generate_tangents()
 	var mi := MeshInstance3D.new()
@@ -222,9 +240,9 @@ func _ground() -> void:
 		bx(Vector3(s * SQ - 0.15, 0, -SQ), Vector3(s * SQ + 0.15, 0.03, SQ), "stone")
 	# phố toả ra: nam, đông, tây
 	bx(Vector3(-3.5, -0.3, SQ), Vector3(3.5, 0, 70.0), "cobble2", 1)
-	bx(Vector3(SQ, -0.3, -3.0), Vector3(70.0, 0, 3.0), "cobble2", 1)
+	bx(Vector3(SQ, -0.3, -3.0), Vector3(SEA_X if mediterranean else 70.0, 0, 3.0), "cobble2", 1)
 	# đất cỏ ngoài cùng
-	bx(Vector3(-160, -0.6, -160), Vector3(160, -0.25, 160), "grass", 1)
+	bx(Vector3(-160, -0.6, -160), Vector3(SEA_X if mediterranean else 160.0, -0.25, 160), "grass", 1)
 
 func _fountain() -> void:
 	var c := Vector3(0, 0, 2.0)
@@ -435,8 +453,9 @@ func _rows() -> void:
 	# phố nam, phố đông kéo dài
 	_street_row(Vector3(3.5, 0, SQ + 10.0), Vector3(3.5, 0, 66.0), -PI * 0.5)
 	_street_row(Vector3(-3.5, 0, 66.0), Vector3(-3.5, 0, SQ + 10.0), PI * 0.5)
-	_street_row(Vector3(SQ + 10.0, 0, -3.0), Vector3(66.0, 0, -3.0), 0.0)
-	_street_row(Vector3(66.0, 0, 3.0), Vector3(SQ + 10.0, 0, 3.0), PI)
+	var ex := SEA_X - 10.5 if mediterranean else 66.0
+	_street_row(Vector3(SQ + 10.0, 0, -3.0), Vector3(ex, 0, -3.0), 0.0)
+	_street_row(Vector3(ex, 0, 3.0), Vector3(SQ + 10.0, 0, 3.0), PI)
 
 ## Một dãy nhà dọc một cạnh quảng trường. start = góc đầu dãy, yaw = hướng mặt tiền.
 ## gap = nửa bề rộng phố cắt ngang giữa dãy (0 = không có); inn = quán trọ ở giữa dãy.
@@ -472,17 +491,19 @@ func _street_row(a: Vector3, b: Vector3, yaw: float) -> void:
 # ============================ một ngôi nhà phố ============================
 const STYLES := ["brick_red", "brick_white", "plaster_cream", "plaster_pink", "plaster_blue", "plaster_green", "plaster_old", "timber_frame", "brick_red", "plaster_cream"]
 const SHUTTERS := ["paint_green", "paint_blue", "paint_red", "paint_white", "paint_black"]
+const MED_STYLES := ["plaster_ochre", "plaster_peach", "plaster_cream", "plaster_rose", "plaster_sand", "stone_warm", "plaster_ochre", "plaster_peach"]
+const MED_SHUTTERS := ["paint_green", "paint_blue", "paint_white", "paint_green", "paint_teal", "paint_blue"]
 
 ## p = góc trái mặt tiền (nhìn từ phố), yaw: mặt tiền quay về hướng Basis(UP,yaw)*(0,0,1)
 func _house(p: Vector3, yaw: float, w: float, floors: int, style := "", sign_txt := "", enterable := false, simple := false) -> void:
 	T = Transform3D(Basis(Vector3.UP, yaw), p)
 	if style == "":
-		style = STYLES[_rng.randi() % STYLES.size()]
+		style = (MED_STYLES if mediterranean else STYLES)[_rng.randi() % (MED_STYLES if mediterranean else STYLES).size()]
 	var wall := "plaster_cream" if style == "timber_frame" else style
 	var fh := 3.2
 	var depth := 10.0
 	var top := fh * floors
-	var shutter: String = SHUTTERS[_rng.randi() % SHUTTERS.size()]
+	var shutter: String = (MED_SHUTTERS if mediterranean else SHUTTERS)[_rng.randi() % (MED_SHUTTERS if mediterranean else SHUTTERS).size()]
 	var trim := "stone" if style.begins_with("brick") else "paint_white"
 	# thân nhà (mặt tiền là mặt z = 0 cục bộ, nhà kéo về -z)
 	if enterable:
@@ -568,6 +589,8 @@ func _house(p: Vector3, yaw: float, w: float, floors: int, style := "", sign_txt
 			_window(Vector3(cx, fh * f + 0.75, 0.0), 0.95, 1.65 if f == 1 else 1.4, shutter, trim, lit_col, f == 1 and not simple and _rng.randf() < 0.35)
 	# mái: dốc hai bên, sống mái song song phố
 	var roof := "slate" if _rng.randf() < 0.65 else "tile_roof"
+	if mediterranean:
+		roof = "terracotta" if _rng.randf() < 0.85 else "tile_roof"
 	var rh := 3.2 + _rng.randf() * 1.6
 	lprism(PackedVector2Array([Vector2(0.45, top - 0.05), Vector2(-depth - 0.45, top - 0.05), Vector2(-depth * 0.5, top + rh)]), -0.15, w + 0.15, roof)
 	# cửa sổ mái
@@ -725,7 +748,10 @@ func _square_props() -> void:
 	for p: Vector3 in [Vector3(-6, 0, 2), Vector3(6, 0, 2), Vector3(0, 0, 8.5)]:
 		prop("painted_wooden_bench", p, 90.0 if absf(p.x) > 1.0 else 0.0, 1.0)
 	for p: Vector3 in [Vector3(-11.5, 0, -6), Vector3(11.5, 0, -6), Vector3(-11.5, 0, 9), Vector3(11.5, 0, 9)]:
-		_tree_round(p, 4.5)
+		if mediterranean:
+			_olive(p, 4.2)
+		else:
+			_tree_round(p, 4.5)
 		bx(p + Vector3(-0.8, 0, -0.8), p + Vector3(0.8, 0.4, 0.8), "stone", 2)
 	prop("CoffeeCart_01", Vector3(8.5, 0, 6.0), -120.0, 1.0)
 	for k in 3:
@@ -798,27 +824,38 @@ func _outskirts() -> void:
 		var a := r.randf() * TAU
 		var dist := 75.0 + r.randf() * 55.0
 		var p := Vector3(cos(a) * dist, -0.25, sin(a) * dist)
-		_pine(p, 8.0 + r.randf() * 9.0)
+		if mediterranean and p.x > SEA_X - 25.0:
+			continue
+		if mediterranean and i % 3 == 0:
+			_cypress(p, 7.0 + r.randf() * 5.0)
+		else:
+			_pine(p, 8.0 + r.randf() * 9.0)
 	# đồi thấp bao quanh
 	for i in 18:
 		var a := i * TAU / 18.0
 		var dist := 135.0 + r.randf() * 20.0
-		sph(Vector3(cos(a) * dist, -6.0, sin(a) * dist), 30.0 + r.randf() * 20.0, "hill", 0.6)
+		var hp := Vector3(cos(a) * dist, -6.0, sin(a) * dist)
+		if mediterranean and hp.x > 20.0:
+			continue
+		sph(hp, 30.0 + r.randf() * 20.0, "hill", 0.6)
 	# cụm mái nhà xa trên đồi + một tháp chuông khác
 	for i in 40:
 		var a := r.randf() * TAU
 		var dist := 60.0 + r.randf() * 14.0
 		var c := Vector3(cos(a) * dist, 0, sin(a) * dist)
+		if mediterranean and c.x > SEA_X - 12.0:
+			continue
 		var w := 5.0 + r.randf() * 4.0
 		var h := 5.0 + r.randf() * 4.0
 		T = Transform3D(Basis(Vector3.UP, -a), c)
-		lb(Vector3(-w * 0.5, 0, -4.0), Vector3(w * 0.5, h, 4.0), ["brick_red", "plaster_cream", "plaster_old"][i % 3], 0)
-		lprism(PackedVector2Array([Vector2(4.3, h), Vector2(-4.3, h), Vector2(0, h + 3.0)]), -w * 0.5 - 0.2, w * 0.5 + 0.2, "slate" if i % 3 else "tile_roof")
+		var walls := ["plaster_ochre", "plaster_peach", "plaster_cream"] if mediterranean else ["brick_red", "plaster_cream", "plaster_old"]
+		lb(Vector3(-w * 0.5, 0, -4.0), Vector3(w * 0.5, h, 4.0), walls[i % 3], 0)
+		lprism(PackedVector2Array([Vector2(4.3, h), Vector2(-4.3, h), Vector2(0, h + 3.0)]), -w * 0.5 - 0.2, w * 0.5 + 0.2, ("terracotta" if mediterranean else ("slate" if i % 3 else "tile_roof")))
 		if r.randf() < 0.3:
 			lwindow_glow(Vector3(0, h * 0.5, 4.02), 1.0, 1.2, Color(1.0, 0.75, 0.45))
 	T = Transform3D()
 	# cuối các phố: cổng vòm đá che hở
-	for e in [[Vector3(0, 0, 69.0), 0.0], [Vector3(69.0, 0, 0), PI * 0.5]]:
+	for e in ([[Vector3(0, 0, 69.0), 0.0]] if mediterranean else [[Vector3(0, 0, 69.0), 0.0], [Vector3(69.0, 0, 0), PI * 0.5]]):
 		var bs := Basis(Vector3.UP, e[1])
 		var c: Vector3 = e[0]
 		bxf(Transform3D(bs, c + Vector3(0, 6.0, 0)), Vector3(12.0, 12.0, 2.0), "stone", 1)
@@ -826,6 +863,8 @@ func _outskirts() -> void:
 	for i in 30:
 		var a := r.randf() * TAU
 		var dist := 40.0 + r.randf() * 15.0
+		if mediterranean and cos(a) * dist > SEA_X - 8.0:
+			continue
 		prop(["shrub_03", "shrub_04", "tree_stump_01", "boulder_01"][i % 4], Vector3(cos(a) * dist, -0.25, sin(a) * dist), r.randf() * 360.0, 1.0 + r.randf(), false)
 
 # ============================ trang trí thêm ============================
@@ -985,7 +1024,7 @@ func _story_props() -> void:
 	bus.add_child(sign)
 	# cột mốc tên thị trấn
 	bx(Vector3(-3.2, 0, 63.0), Vector3(-2.8, 1.4, 63.3), "stone", 2)
-	label("VALMONT-SUR-AURE\n— 1 —", Vector3(-3.0, 1.0, 62.98), PI, 26, Color(0.15, 0.12, 0.1))
+	label("VALMONT-SUR-MER\n— 1 —", Vector3(-3.0, 1.0, 62.98), PI, 26, Color(0.15, 0.12, 0.1))
 	# tương tác: bảng thông báo, cửa quán trọ, bà Martha (đặt bằng Director)
 	trigger("NoticeBoard", Vector3(-4.5, 0, -8.6), "Xem", 2.3)
 	var door := Node3D.new()
@@ -994,3 +1033,187 @@ func _story_props() -> void:
 	add_child(door)
 	zone(Vector3(0, 1.0, 15.5), Vector3(7.0, 2.0, 2.0), [], "reached_square")
 	zone(Vector3(-18.5, 1.0, 0.0), Vector3(6.0, 2.0, 7.0), [], "entered_inn")
+
+# ============================ bản Địa Trung Hải: cảng, cây, hoa, nắng chiều ============================
+func _olive(p: Vector3, h: float) -> void:
+	# cây ô liu: thân xoắn thấp, tán bạc xanh xoè rộng
+	var r := RandomNumberGenerator.new()
+	r.seed = int(p.x * 31.0 + p.z * 17.0)
+	for k in 3:
+		var lean := Vector3(r.randf_range(-0.3, 0.3), 1.0, r.randf_range(-0.3, 0.3)).normalized()
+		var bs := Basis.looking_at(lean, Vector3.RIGHT)
+		bxf(Transform3D(bs, p + lean * h * 0.25), Vector3(0.16, 0.16, h * 0.5), "timber", 2 if k == 0 else 0)
+	var crown := p + Vector3(0, h * 0.68, 0)
+	for k in 30:
+		var u := r.randf() * TAU
+		var rad := sqrt(r.randf()) * 1.9
+		var q := QuadMesh.new()
+		var sz := r.randf_range(1.0, 1.6)
+		q.size = Vector2(sz, sz)
+		add(q, Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis(Vector3.RIGHT, r.randf_range(-1.0, 1.0)), crown + Vector3(cos(u) * rad, r.randf_range(-0.5, 0.7), sin(u) * rad)), "olive")
+
+func _cypress(p: Vector3, h: float) -> void:
+	# cây bách: cột xanh thẫm thon nhọn đặc trưng miền Nam nước Pháp
+	var r := RandomNumberGenerator.new()
+	r.seed = int(p.x * 7.0 + p.z * 13.0)
+	cy(p, 0.15, h * 0.2, "timber", 0, 6, 0.1)
+	for k in 26:
+		var t := r.randf()
+		var rad := (1.0 - t) * h * 0.11 + 0.15
+		var q := QuadMesh.new()
+		q.size = Vector2(rad * 2.2, h * 0.28)
+		add(q, Transform3D(Basis(Vector3.UP, r.randf() * TAU), p + Vector3(r.randf_range(-0.15, 0.15), h * (0.18 + t * 0.7), r.randf_range(-0.15, 0.15))), "cypress")
+
+func _climbers() -> void:
+	# hoa giấy (bougainvillea) leo trên một số mặt tiền quanh quảng trường và phố nam
+	var spots := [[Vector3(-SQ + 0.05, 0, -6.0), PI * 0.5], [Vector3(-SQ + 0.05, 0, 9.5), PI * 0.5], [Vector3(SQ - 0.05, 0, -9.0), -PI * 0.5],
+		[Vector3(SQ - 0.05, 0, 7.0), -PI * 0.5], [Vector3(-9.0, 0, SQ - 0.05), PI], [Vector3(8.0, 0, SQ - 0.05), PI],
+		[Vector3(3.45, 0, 30.0), -PI * 0.5], [Vector3(-3.45, 0, 38.0), PI * 0.5], [Vector3(3.45, 0, 47.0), -PI * 0.5]]
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	for sp in spots:
+		var base: Vector3 = sp[0]
+		var bs := Basis(Vector3.UP, sp[1])
+		var along := bs * Vector3(1, 0, 0)
+		var out := bs * Vector3(0, 0, 1)
+		for k in 13:
+			var q := QuadMesh.new()
+			var sz := r.randf_range(0.6, 1.0)
+			q.size = Vector2(sz, sz)
+			var x := r.randf_range(-1.4, 1.4)
+			var y := 0.4 + pow(r.randf(), 0.7) * 4.6
+			var pos := base + along * (x * (1.0 - y / 7.0)) + Vector3(0, y, 0) + out * (0.12 + r.randf() * 0.25)
+			add(q, Transform3D(bs * Basis(Vector3.RIGHT, r.randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, r.randf() * TAU), pos), "bougainvillea")
+		# gốc cây
+		cy(base + out * 0.25, 0.06, 1.2, "timber", 0, 6)
+	# chậu đất nung trước cửa
+	for k in 16:
+		var a := r.randf() * TAU
+		var pz := r.randf_range(16.0, 64.0)
+		var px := (3.2 if k % 2 else -3.2)
+		prop("planter_pot_clay", Vector3(px, 0, pz), r.randf() * 360.0, 1.4 + r.randf() * 0.6)
+		prop("shrub_02" if k % 3 else "potted_plant_04", Vector3(px, 0.3, pz), r.randf() * 360.0, 0.35, false)
+
+func _harbor() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 99
+	var qx := SEA_X
+	# bãi kè lát đá rộng trước biển
+	bx(Vector3(SQ + 9.0, -0.3, -24.0), Vector3(qx, 0.0, 24.0), "cobble2", 1)
+	bx(Vector3(qx - 0.6, -2.5, -24.0), Vector3(qx, 0.05, 24.0), "stone_warm", 1)
+	bx(Vector3(qx - 0.7, 0.0, -24.0), Vector3(qx + 0.05, 0.12, 24.0), "stone", 0)
+	# cọc buộc thuyền + dây
+	for k in 9:
+		var bz := -20.0 + k * 5.0
+		cy(Vector3(qx - 0.4, 0, bz), 0.16, 0.5, "paint_black", 2, 10, 0.12)
+		sph(Vector3(qx - 0.4, 0.52, bz), 0.15, "paint_black", 0.6)
+	# tường chắn sóng cao ở hai đầu, đèn cảng
+	for sz: float in [-24.0, 24.0]:
+		bx(Vector3(qx - 30.0, -2.5, sz - 0.5), Vector3(qx + 40.0, 1.2, sz + 0.5), "stone_warm", 1)
+		bx(Vector3(qx - 30.0, 1.2, sz - 0.6), Vector3(qx + 40.0, 1.35, sz + 0.6), "stone", 0)
+	# ngọn hải đăng nhỏ trên đầu đê nam
+	var lh := Vector3(qx + 38.0, 1.2, 24.0)
+	cy(lh, 1.4, 9.0, "paint_white", 1, 16, 1.0)
+	for k in 3:
+		cy(lh + Vector3(0, 1.5 + k * 2.6, 0), 1.35 - k * 0.12, 0.9, "paint_red", 0, 16)
+	cy(lh + Vector3(0, 9.0, 0), 1.2, 0.2, "paint_black", 0, 16)
+	cy(lh + Vector3(0, 9.2, 0), 0.7, 1.0, "glass_clear", 0, 12)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.02
+	cone.bottom_radius = 0.95
+	cone.height = 1.0
+	add(cone, Transform3D(Basis(), lh + Vector3(0, 10.7, 0)), "paint_red")
+	var beacon := OmniLight3D.new()
+	beacon.light_color = Color(1, 0.9, 0.6)
+	beacon.light_energy = 2.5
+	beacon.omni_range = 18.0
+	beacon.position = lh + Vector3(0, 9.7, 0)
+	add_child(beacon)
+	# mặt biển
+	var sea := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(600, 700)
+	pm.subdivide_width = 200
+	pm.subdivide_depth = 200
+	sea.mesh = pm
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://scripts/world/town/ocean.gdshader")
+	sea.material_override = sm
+	sea.position = Vector3(qx + 300.0, -0.9, 0)
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sea)
+	bx(Vector3(qx, -12.0, -350.0), Vector3(qx + 600.0, -6.0, 350.0), "hill", 0)   # đáy biển tối
+	# cầu tàu gỗ, thuyền, phao
+	for k in 4:
+		prop("modular_wooden_pier", Vector3(qx + 1.5 + k * 3.0, -0.9, -8.0), 90.0, 1.0, false, false)
+	prop("ship_pinnace", Vector3(qx + 9.0, -0.6, 4.0), 92.0, 0.42, false, false)
+	prop("dutch_ship_medium", Vector3(qx + 70.0, -0.8, -30.0), 20.0, 1.0, false, false)
+	prop("ocean_buoy", Vector3(qx + 22.0, -0.7, -14.0), 0.0, 1.0, false, false)
+	prop("lateral_sea_marker", Vector3(qx + 36.0, -0.8, 12.0), 0.0, 1.0, false, false)
+	prop("lifebuoy", Vector3(qx - 0.75, 0.9, -1.0), 90.0, 1.0, false, false)
+	for k in 6:
+		prop(["Barrel_01", "wooden_crate_02", "wooden_crate_01"][k % 3], Vector3(qx - 3.0 - (k % 2) * 0.9, 0, -14.0 + (k / 2) * 0.8), r.randf() * 360.0, 1.0)
+	_cart(Vector3(qx - 6.0, 0, 8.0), 1.2)
+	for k in 4:
+		prop("street_lamp_02", Vector3(qx - 1.2, 0, -18.0 + k * 12.0), 0.0, 1.0)
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.72, 0.4)
+		l.light_energy = 1.2
+		l.omni_range = 10.0
+		l.position = Vector3(qx - 1.2, 3.6, -18.0 + k * 12.0)
+		add_child(l)
+	# dãy nhà mặt cảng nhìn ra biển (che hông các nhà phố đông)
+	_row(Vector3(qx - 10.5, 0, -13.5), PI * 0.5, 10.5, 0.0)
+	_row(Vector3(qx - 10.5, 0, 24.0), PI * 0.5, 10.5, 0.0)
+	# hai mũi đất đá hai bên vịnh + bờ đá
+	prop("coastal_cliff_01", Vector3(qx + 60.0, -3.0, -70.0), 10.0, 2.4, false, false)
+	prop("coastal_cliff_01", Vector3(qx + 80.0, -3.0, 75.0), 190.0, 2.6, false, false)
+	for k in 14:
+		var side := -1.0 if k % 2 else 1.0
+		prop("rock_face_01", Vector3(qx + 4.0 + k * 3.5, -2.0, side * (30.0 + r.randf() * 8.0)), r.randf() * 360.0, 2.0 + r.randf() * 1.5, false, false)
+	for k in 6:
+		prop("rock_face_01", Vector3(qx + 2.0 + r.randf() * 4.0, -2.2, -23.0 + k * 0.4 if k < 3 else 23.0 - (k - 3) * 0.4), r.randf() * 360.0, 1.3, false, false)
+	# biển hiệu bến cảng
+	bx(Vector3(qx - 2.6, 0, -0.5), Vector3(qx - 2.5, 2.4, -0.4), "timber", 2)
+	bx(Vector3(qx - 3.4, 1.8, -0.53), Vector3(qx - 1.7, 2.3, -0.5), "paint_blue")
+	label("PORT DE VALMONT", Vector3(qx - 2.55, 2.05, -0.535), PI, 40, Color(0.95, 0.92, 0.8))
+
+func _golden_hour() -> void:
+	# nắng chiều thấp phía tây (sau lưng thị trấn, chiếu ra biển), trời HDRI thật
+	var root := get_parent()
+	var sun := root.get_node_or_null("Moon") as DirectionalLight3D
+	if sun:
+		sun.light_color = Color(1.0, 0.72, 0.48)
+		sun.light_energy = 1.25
+		sun.shadow_enabled = true
+		sun.shadow_opacity = 0.9
+		sun.shadow_blur = 1.0
+		sun.directional_shadow_max_distance = 70.0
+		sun.rotation = Vector3(deg_to_rad(-16.0), deg_to_rad(-62.0), 0.0)
+		sun.light_cull_mask = 0xFFFFFFFF
+	var we := root.find_child("WorldEnvironment", false, false) as WorldEnvironment
+	if we and we.environment:
+		var env := we.environment
+		var sky_mat := PanoramaSkyMaterial.new()
+		sky_mat.panorama = load("res://assets/sky/kloppenheim_06_puresky_1k.hdr")
+		sky_mat.energy_multiplier = 1.0
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
+		env.sky_rotation = Vector3(0, deg_to_rad(110.0), 0)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_energy = 0.32
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		env.tonemap_exposure = 0.82
+		env.fog_enabled = true
+		env.fog_light_color = Color(0.85, 0.62, 0.48)
+		env.fog_density = 0.0016
+		env.fog_sun_scatter = 0.25
+		env.fog_aerial_perspective = 0.25
+		env.adjustment_saturation = 1.0
+		env.adjustment_contrast = 1.06
+	# đèn đường bật nhưng dịu hơn lúc trời còn sáng
+	for l in find_children("*", "OmniLight3D", true, false):
+		(l as OmniLight3D).light_energy *= 0.55
